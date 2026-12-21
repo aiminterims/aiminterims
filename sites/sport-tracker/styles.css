@@ -24,34 +24,6 @@
   --radius-md: 14px;
 }
 
-/* Light theme — follows the phone's setting automatically */
-@media (prefers-color-scheme: light) {
-  :root {
-    --ground: #F3F4F7;
-    --surface: #FFFFFF;
-    --surface-2: #EDEFF3;
-    --border: #DEE2E8;
-    --ink: #171A21;
-    --ink-dim: #5C6474;
-    --ink-faint: #8D95A3;
-    --accent: #3A6BD4;
-    --accent-2: #23907F;
-    --done: #2E9463;
-    --done-ink: #FFFFFF;
-    --done-soft: #A9D8BF;
-    --accent-ink: #FFFFFF;
-    --accent-wash: rgba(58, 107, 212, 0.10);
-    --done-wash: rgba(46, 148, 99, 0.10);
-    --error: #C2412D;
-    --sheet-shade: rgba(20, 24, 32, 0.35);
-    color-scheme: light;
-  }
-  .stat-tile, .streak-row, .panel, .goal-row, .day, .icon-btn, .month-nav > button:not(.today-btn) {
-    box-shadow: 0 1px 2px rgba(20, 24, 32, 0.04);
-  }
-  .day.today { box-shadow: 0 0 0 2px var(--accent); }
-}
-
 * { box-sizing: border-box; }
 
 body {
@@ -815,5 +787,12 @@ body { padding: 14px 14px 40px; }
 #timer-mark[hidden] { display: none; }
 
 .toast-action { color: #8FB3F7; }
-.swatch.auto { background: linear-gradient(135deg, #F3F4F7 0 50%, #10131A 50% 100%); }
 .hint.tight { margin: -8px 0 12px; }
+#timer-voice .mute { display: none; }
+#timer-voice[aria-pressed="false"] .mute { display: inline; }
+#timer-voice[aria-pressed="true"] { color: var(--accent); border-color: rgba(91, 141, 239, 0.45); }
+.timer-top .top-actions { gap: 6px; }
+.timer-tabs button { padding: 6px 8px; }
+.timer-top .icon-btn { width: 32px; height: 32px; }
+.timer-tabs button { padding: 6px 7px; font-size: 11.5px; }
+.timer-screen { padding-left: 12px; padding-right: 12px; }

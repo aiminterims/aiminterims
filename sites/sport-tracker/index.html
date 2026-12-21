@@ -8,9 +8,8 @@
 <link rel="manifest" href="./manifest.json" />
 <link rel="icon" href="./icons/icon-192.png" />
 <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-<meta name="theme-color" content="#10131A" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F3F4F7" media="(prefers-color-scheme: light)" />
-<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#10131A" />
+<meta name="color-scheme" content="dark" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -168,9 +167,14 @@
       <button type="button" data-mode="rest">Отдых</button>
       <button type="button" data-mode="stopwatch">Секундомер</button>
     </div>
+    <div class="top-actions">
+    <button class="icon-btn" id="timer-voice" aria-label="Голосовой тренер включён" aria-pressed="true" title="Голосовой тренер">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path class="mute" d="M4 4l16 16"/></svg>
+    </button>
     <button class="icon-btn" id="timer-sound" aria-label="Звук включён" aria-pressed="true">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6"/><path class="wave" d="M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
     </button>
+    </div>
   </div>
 
   <div class="timer-dial">
@@ -298,9 +302,8 @@
     <a class="ghost-btn as-link" id="remind-gcal" target="_blank" rel="noopener">Добавить в Google Календарь</a>
     <p class="hint">Календарь будет присылать уведомление раз в неделю, даже если приложение закрыто. В самом приложении напоминание появится, если прошла неделя с последнего замера.</p>
     <h2>Фон приложения</h2>
-    <p class="hint tight">Первый кружок — авто: светлый днём и тёмный ночью, как настроено в телефоне</p>
     <div class="swatches" id="bg-swatches">
-      <div class="swatch auto" data-value="" title="Авто: как тема телефона"></div>
+      <div class="swatch" data-value="" style="background:#10131A" title="Графит (по умолчанию)"></div>
       <div class="swatch" data-value="#15202B" style="background:#15202B" title="Полночный синий"></div>
       <div class="swatch" data-value="#171D17" style="background:#171D17" title="Тёмно-зелёный"></div>
       <div class="swatch" data-value="#1B1716" style="background:#1B1716" title="Тёплый уголь"></div>

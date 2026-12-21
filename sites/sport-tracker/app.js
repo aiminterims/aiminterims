@@ -517,7 +517,62 @@ document.getElementById("open-share").addEventListener("click", async () => {
 // Time is computed from timestamps (not by counting ticks), so it stays exact
 // even if the browser slows the page down.
 const LS_TIMER = "sport.timer";
-const tcfg = Object.assign({ work: 20, rest: 10, rounds: 8, restDur: 60, sound: true }, loadJSON(LS_TIMER, {}));
+const tcfg = Object.assign({ work: 20, rest: 10, rounds: 8, restDur: 60, sound: true, voice: true }, loadJSON(LS_TIMER, {}));
+
+// --- voice coach (speech synthesis built into the phone, works offline) ---
+const ORD = ["", "Первый", "Второй", "Третий", "Четвёртый", "Пятый", "Шестой", "Седьмой", "Восьмой", "Девятый", "Десятый",
+  "Одиннадцатый", "Двенадцатый", "Тринадцатый", "Четырнадцатый", "Пятнадцатый", "Шестнадцатый", "Семнадцатый", "Восемнадцатый", "Девятнадцатый", "Двадцатый"];
+const COUNT = { 3: "Три", 2: "Два", 1: "Один" };
+const CHEERS = ["Держи темп", "Дыши ровно", "Отлично идёшь", "Ещё немного", "Не сбавляй", "Ты справляешься", "Работаем"];
+let ruVoice = null, voiceWarned = false;
+function pickVoice() {
+  try {
+    const vs = speechSynthesis.getVoices();
+    ruVoice = vs.find((v) => /^ru/i.test(v.lang) && /google/i.test(v.name)) || vs.find((v) => /^ru/i.test(v.lang)) || null;
+  } catch {}
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text, interrupt = false) {
+  if (!tcfg.voice || !("speechSynthesis" in window)) return;
+  try {
+    if (!ruVoice) pickVoice();
+    if (!ruVoice && !voiceWarned && speechSynthesis.getVoices().length) {
+      voiceWarned = true;
+      showToast("Русский голос не найден: включите его в настройках телефона → Синтез речи");
+    }
+    if (interrupt) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ru-RU"; if (ruVoice) u.voice = ruVoice;
+    u.rate = 1.05; u.pitch = 1;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+const ord = (n) => ORD[n] || `${n}-й`;
+const secWord = (n) => `${n} ${plural(n, ["секунда", "секунды", "секунд"])}`;
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+function spokenDur(sec) {
+  const m = Math.floor(sec / 60), r = sec % 60;
+  if (!m) return secWord(r);
+  const mw = m === 1 ? "минута" : m === 2 ? "две минуты" : `${m} ${plural(m, ["минута", "минуты", "минут"])}`;
+  const mm = m === 1 ? "Одна минута" : mw;
+  return r ? `${mm} ${r === 30 ? "тридцать секунд" : secWord(r)}` : mm;
+}
+function coachPhase(p) {
+  if (tMode === "rest") { say(`Отдых. ${spokenDur(p.dur)}`, true); return; }
+  if (p.kind === "prep") { say(`Приготовьтесь. ${tcfg.rounds} ${plural(tcfg.rounds, ["раунд", "раунда", "раундов"])} по ${secWord(tcfg.work)}`, true); return; }
+  if (p.kind === "work") {
+    let t;
+    if (p.round === 1) t = "Поехали! Первый раунд";
+    else if (p.round === tcfg.rounds) t = "Последний раунд! Выложись полностью";
+    else if (tcfg.rounds >= 4 && p.round === Math.floor(tcfg.rounds / 2) + 1) t = `Половина позади. ${ord(p.round)} раунд`;
+    else t = `${ord(p.round)} раунд. ${pick(["Работа", "Вперёд", "Погнали"])}`;
+    say(t, true); return;
+  }
+  if (p.kind === "rest") {
+    const nextLast = p.round + 1 === tcfg.rounds;
+    say(`Отдых. ${secWord(p.dur)}${nextLast ? ". Дальше последний раунд" : ""}`, true);
+  }
+}
 const saveTcfg = () => localStorage.setItem(LS_TIMER, JSON.stringify(tcfg));
 const INTERVAL_PRESETS = [
   { name: "Табата 20/10 × 8", work: 20, rest: 10, rounds: 8 },
@@ -601,6 +656,9 @@ function renderTimerConfig() {
   const snd = document.getElementById("timer-sound");
   snd.setAttribute("aria-pressed", String(tcfg.sound));
   snd.setAttribute("aria-label", tcfg.sound ? "Звук включён" : "Звук выключен");
+  const vb = document.getElementById("timer-voice");
+  vb.setAttribute("aria-pressed", String(tcfg.voice));
+  vb.setAttribute("aria-label", tcfg.voice ? "Голосовой тренер включён" : "Голосовой тренер выключен");
 }
 document.querySelectorAll(".timer-config .stepper[data-cfg]").forEach((b) => {
   b.addEventListener("click", () => {
@@ -666,6 +724,10 @@ function drawTimer() {
 
 function tickTimer() {
   if (!T || !T.running) return;
+  if (tMode === "stopwatch") {
+    const mins = Math.floor((Date.now() - T.t0) / 60000);
+    if (mins > 0 && mins % 5 === 0 && T.minSaid !== mins) { T.minSaid = mins; say(`Прошло ${mins} ${plural(mins, ["минута", "минуты", "минут"])}`); }
+  }
   if (tMode !== "stopwatch") {
     let now = Date.now();
     while (T.running && now >= T.end) {
@@ -675,10 +737,18 @@ function tickTimer() {
       const p = T.phases[T.i];
       T.end = now - over + p.dur * 1000;
       T.lastBeep = null;
+      T.midSaid = false; T.tenSaid = false;
       if (p.kind === "work") { beep(1175, 380, 0.3); buzz(300); } else { beep(660, 380, 0.3); buzz([120, 80, 120]); }
+      coachPhase(p);
     }
     const leftS = Math.ceil((T.end - now) / 1000);
-    if (leftS <= 3 && leftS >= 1 && T.lastBeep !== leftS) { T.lastBeep = leftS; beep(880, 110, 0.2); }
+    const cur = T.phases[T.i];
+    if (leftS <= 3 && leftS >= 1 && T.lastBeep !== leftS) {
+      T.lastBeep = leftS;
+      if (tcfg.voice && cur.dur > 4) say(COUNT[leftS]); else beep(880, 110, 0.2);
+    }
+    if (cur.kind === "work" && cur.dur >= 20 && !T.midSaid && (T.end - now) / 1000 <= cur.dur / 2) { T.midSaid = true; say(pick(CHEERS)); }
+    if (tMode === "rest" && cur.dur >= 30 && !T.tenSaid && leftS === 10) { T.tenSaid = true; say("Десять секунд"); }
   }
   drawTimer();
 }
@@ -687,6 +757,8 @@ function finishTimer() {
   clearInterval(tTick); tTick = null;
   keepAwake(false);
   beep(988, 200, 0.3); setTimeout(() => beep(1319, 420, 0.3), 230);
+  if (tMode === "rest") say("Отдых окончен. Подход! Поехали", true);
+  else say(`Тренировка завершена. ${tcfg.rounds} ${plural(tcfg.rounds, ["раунд", "раунда", "раундов"])}. Отличная работа!`, true);
   buzz([200, 100, 200, 100, 400]);
   document.getElementById("timer-mark").hidden = !!done[todayKey];
   drawTimer();
@@ -694,15 +766,17 @@ function finishTimer() {
 function startTimer() {
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   if (tcfg.sound && !audioCtx) beep(440, 1, 0.0001); // unlock audio on this tap
+  const resuming = !!(T && T.started && !T.finished);
   if (tMode === "stopwatch") {
-    if (!T) T = { acc: 0, started: true };
+    if (!T) { T = { acc: 0, started: true, minSaid: 0 }; say("Секундомер запущен", true); } else say("Продолжаем", true);
     T.t0 = Date.now() - T.acc; T.running = true;
   } else {
     if (!T || T.finished) {
       const phases = buildPhases();
       T = { phases, i: 0, started: true, left: phases[0].dur * 1000 };
       if (phases[0].kind !== "prep") beep(1175, 300, 0.3);
-    }
+      coachPhase(phases[0]);
+    } else if (resuming) say("Продолжаем", true);
     T.end = Date.now() + T.left; T.running = true;
   }
   document.getElementById("timer-mark").hidden = true;
@@ -716,9 +790,11 @@ function pauseTimer() {
   T.running = false;
   clearInterval(tTick); tTick = null;
   keepAwake(false);
+  say("Пауза", true);
   drawTimer();
 }
 function resetTimer() {
+  try { speechSynthesis.cancel(); } catch {}
   clearInterval(tTick); tTick = null;
   T = null; swLaps = [];
   document.getElementById("laps").innerHTML = "";
@@ -738,6 +814,8 @@ function addLap() {
   row.append(a, b);
   document.getElementById("laps").prepend(row);
   beep(880, 80, 0.15);
+  const lt = Math.round(total - prev);
+  say(`Круг ${swLaps.length}. ${spokenDur(lt)}`, true);
 }
 document.getElementById("timer-main").addEventListener("click", () => { if (T && T.running) pauseTimer(); else startTimer(); });
 document.getElementById("timer-secondary").addEventListener("click", () => {
@@ -750,19 +828,24 @@ document.getElementById("timer-tabs").addEventListener("click", (e) => {
   resetTimer();
 });
 document.getElementById("timer-sound").addEventListener("click", () => { tcfg.sound = !tcfg.sound; saveTcfg(); renderTimerConfig(); });
+document.getElementById("timer-voice").addEventListener("click", () => {
+  tcfg.voice = !tcfg.voice; saveTcfg(); renderTimerConfig();
+  if (tcfg.voice) say("Голосовой тренер включён", true); else { try { speechSynthesis.cancel(); } catch {} }
+  showToast(tcfg.voice ? "Голосовой тренер включён" : "Голосовой тренер выключен");
+});
 document.getElementById("timer-mark").addEventListener("click", () => {
   document.getElementById("timer-mark").hidden = true;
   setDay(todayKey, true);
 });
 function openTimer() { hideToast(); ts.hidden = false; renderTimerConfig(); drawTimer(); }
-function closeTimer() { if (T && T.running) pauseTimer(); ts.hidden = true; keepAwake(false); }
+function closeTimer() { if (T && T.running) pauseTimer(); try { speechSynthesis.cancel(); } catch {} ts.hidden = true; keepAwake(false); }
 document.getElementById("open-timer").addEventListener("click", openTimer);
 document.getElementById("timer-close").addEventListener("click", closeTimer);
 
 // --- background setting ---
 function applyBg(value) { document.body.style.background = value || ""; }
 let currentBg = localStorage.getItem(LS_BG) || "";
-if (currentBg === "#10131A") { currentBg = ""; localStorage.removeItem(LS_BG); } // old default → follow the phone theme
+if (currentBg === "#10131A") { currentBg = ""; localStorage.removeItem(LS_BG); } // old explicit default → same graphite, stored as default
 applyBg(currentBg);
 
 // --- streaks ---
@@ -1157,7 +1240,6 @@ document.getElementById("bg-custom").addEventListener("input", (e) => {
 });
 
 render();
-try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render()); } catch {}
 
 // --- "Отметить сегодня" shortcut from the home-screen icon (long press) ---
 const params = new URLSearchParams(location.search);

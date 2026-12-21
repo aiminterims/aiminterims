@@ -1,11 +1,18 @@
 // Offline cache that still always prefers the network when it's available,
 // so a new version shows up the moment the app is opened online — instead of
-// serving a stale cached copy forever (that was the old bug).
-const CACHE = "sport-tracker-v3";
+// serving a stale cached copy forever (that was the old bug). Every fetch here
+// uses {cache:"no-store"} to bypass the browser's own HTTP cache too, not just
+// this Cache Storage — otherwise a precache or a "fresh" fetch could silently
+// pick up an old disk-cached response and the page would never actually update.
+const CACHE = "sport-tracker-v4";
 const FILES = ["./", "./index.html", "./app.js", "./styles.css", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      Promise.all(FILES.map((url) => fetch(url, { cache: "no-store" }).then((res) => cache.put(url, res))))
+    )
+  );
   self.skipWaiting();
 });
 
@@ -24,7 +31,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       try {
-        const fresh = await fetch(event.request);
+        const fresh = await fetch(event.request, { cache: "no-store" });
         const cache = await caches.open(CACHE);
         cache.put(event.request, fresh.clone());
         return fresh;

@@ -188,6 +188,17 @@ function parse(raw) {
   const isQ = QUESTION.test(t) || / (сколько|какой у меня|какая у меня) /.test(t);
 
   if (has(t, / (что ты умеешь|помощь|помоги|команды|что можно сказать|что сказать) /)) return { intent: "help" };
+  if (has(t, / (разминк[а-я]*) /)) return { intent: "warmup" };
+  if (has(t, / (заминк[а-я]*) /)) return { intent: "cooldown" };
+  if (has(t, / (готовност[а-я]*|восстановил[а-я]*|восстановлени[а-я]*|можно ли (сегодня )?тренироваться|перетренир[а-я]*) /)) return { intent: "readiness" };
+  if (has(t, / (уровень|уровне|ранг|опыт[а-я]*) /) && !has(t, / \d/)) return { intent: "level" };
+  if (has(t, / (по плану|план на сегодня|что сегодня|какая (сегодня )?тренировка|что делать сегодня|тренировка на сегодня|что у меня сегодня) /) && !/ (на|для) (грудь|груди|спин|ноги|ног|плеч|руки|рук|пресс)/.test(t)) return { intent: "planToday" };
+  const sleepM = t.match(/ (сон|спал[а-я]*|поспал[а-я]*) (\d|отлично|хорошо|нормально|плохо|ужасно|мало|отвратительно)/);
+  const moodM = t.match(/ (самочувстви[а-я]*|настроени[а-я]*|энерги[а-я]*|чувствую себя) (\d|отлично|отличное|хорошо|хорошее|нормально|нормальное|плохо|плохое|ужасно|так себе)/);
+  if ((sleepM || (moodM && !detectType(t))) && !parseWorkoutText(t).some((w) => w.sets.length)) {
+    const val = (w) => /^\d$/.test(w) ? Math.max(1, Math.min(5, Number(w))) : /^отлич/.test(w) ? 5 : /^хорош/.test(w) ? 4 : /^(норм|так)/.test(w) ? 3 : /^(плох|мало)/.test(w) ? 2 : 1;
+    return { intent: "wellness", sleep: sleepM ? val(sleepM[2]) : null, mood: moodM ? val(moodM[2]) : null };
+  }
   const exFound = findExercises(t);
   const gp = t.match(/ (на|для) (грудь|груди|спин[уаы]|ноги|ног|плеч[иа]|руки|рук|бицепс|трицепс|пресс) /);
   if (gp && has(t, / (что|какие|какое|план|делать|сделать|потренировать|покачать|упражнени[а-я]*) /) && !has(t, / \d/)) {
@@ -455,8 +466,12 @@ function act(p) {
 
     case "briefing": {
       const st = computeStreaks().current;
+      const rd = readiness();
+      const psB = plan ? plannedSession(todayKey) : null;
       const mc = monthCount(today.getFullYear(), today.getMonth());
-      let txt = done[todayKey] ? "Сегодня тренировка уже отмечена." : "Сегодня тренировки пока нет.";
+      let txt = `Готовность ${rd.score} из 100 — ${rd.label.toLowerCase()}. `;
+      txt += psB ? `По плану: ${speakSession(psB)} ` : plan && planWeek(todayKey) ? "По плану сегодня отдых. " : "";
+      txt += done[todayKey] ? "Сегодня тренировка уже отмечена." : "Сегодня тренировки пока нет.";
       txt += ` На этой неделе ${weekCount()} из ${weeklyGoal}. В ${MONTH_PREP[today.getMonth()]} ${trn(mc)}${mc < monthlyGoal ? `, до цели ${monthlyGoal - mc}` : ", цель выполнена"}.`;
       if (st) txt += ` Серия ${dayW(st)}.`;
       const ws = metricSeries("weight");
@@ -562,6 +577,36 @@ function act(p) {
       return { text: `План на ${G[p.group]}: ${lines.join("; ")}.`, group: p.group };
     }
 
+    case "planToday": {
+      if (!plan) return { text: "Плана на год пока нет. Откройте вкладку «План» — соберу его за минуту под вашу цель.", miss: true };
+      const ps = plannedSession(todayKey);
+      const info = planWeek(todayKey);
+      if (!info) return { text: todayKey < plan.start ? `План начнётся ${shortDate(plan.start)}.` : "Годовой план завершён." };
+      const r = readiness();
+      if (!ps) return { text: `Сегодня по плану отдых. Неделя ${info.week + 1}, фаза «${info.phase}». Готовность ${r.score} из 100.` };
+      let txt = `Неделя ${info.week + 1} из 52, фаза «${info.phase}»${info.deload ? ", разгрузочная неделя" : ""}. Сегодня — ${speakSession(ps)} Готовность ${r.score} из 100: ${r.label.toLowerCase()}.`;
+      if (r.score < 40 && !ps.run) txt += " Советую снизить веса на 10–15 процентов.";
+      return { text: txt, plan: true };
+    }
+    case "wellness": {
+      const prev = wellness[todayKey] ? { ...wellness[todayKey] } : null;
+      wellness[todayKey] = { ...(wellness[todayKey] || {}), ...(p.sleep ? { sleep: p.sleep } : {}), ...(p.mood ? { mood: p.mood } : {}) };
+      saveWell(); render();
+      window.voiceUndo = () => { if (prev) wellness[todayKey] = prev; else delete wellness[todayKey]; saveWell(); render(); };
+      const r = readiness();
+      return { text: `Записал${p.sleep ? ` сон ${p.sleep} из 5` : ""}${p.sleep && p.mood ? "," : ""}${p.mood ? ` самочувствие ${p.mood} из 5` : ""}. Готовность ${r.score} из 100 — ${r.label.toLowerCase()}.` };
+    }
+    case "readiness": {
+      const r = readiness();
+      return { text: `Готовность ${r.score} из 100 — ${r.label.toLowerCase()}. ${r.why.slice(0, 3).join(". ")}.` };
+    }
+    case "level": {
+      const L = levelInfo();
+      return { text: `${L.rank}, уровень ${L.L}. ${L.xp} очков опыта, до следующего уровня ${L.need - L.into}.` };
+    }
+    case "warmup": { closeVoice(true); startGuided("Разминка", warmupSteps()); return { text: null }; }
+    case "cooldown": { closeVoice(true); startGuided("Заминка", COOLDOWN); return { text: null }; }
+
     case "muscles": {
       const st = muscleStats(7);
       if (!Object.keys(st.last).length) return { text: "Пока не знаю, какие мышцы работали. Говорите упражнения, например: «Зал, жим 60, тяга 50, присед 80».", miss: true };
@@ -587,6 +632,9 @@ const vp = vb.querySelector(".voice-panel");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, gotFinal = false;
 const EXAMPLES = [
+  "Что сегодня по плану?",
+  "Сон 4, самочувствие 5",
+  "Запусти разминку",
   "Жим лёжа 60 на 10, три подхода",
   "Ещё подход 70 на 8",
   "Какие веса были в жиме?",
@@ -636,6 +684,11 @@ function showReply(res) {
       fn(); actions.innerHTML = "";
       box.textContent = "Отменил."; box.classList.add("miss"); speakAlways("Отменил");
     });
+    actions.appendChild(b);
+  }
+  if (res.plan) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "ghost-btn"; b.textContent = "Открыть план";
+    b.addEventListener("click", () => { closeVoice(true); setTab("plan"); });
     actions.appendChild(b);
   }
   if (res.exId) {

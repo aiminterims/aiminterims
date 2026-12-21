@@ -1,0 +1,411 @@
+// Year plan: goals, program templates, 52-week periodization (3 load weeks + 1 deload),
+// sessions with weights from your own history, auto-adjustment, quarterly checkpoints,
+// guided warm-up / cool-down. Uses globals from app.js and sets.js.
+
+const LS_PLAN = "sport.plan";
+let plan = loadJSON(LS_PLAN, null);
+const savePlan = () => { if (plan) localStorage.setItem(LS_PLAN, JSON.stringify(plan)); else localStorage.removeItem(LS_PLAN); };
+
+const GOALS = [
+  { id: "strength", name: "Сила", desc: "Рост рабочих весов в базовых упражнениях", tpl: "s55", phases: [["База", 12], ["Сила", 12], ["Пик", 8], ["Поддержание", 12], ["Восстановление", 8]] },
+  { id: "mass", name: "Масса", desc: "Набор мышц, объёмные тренировки", tpl: "ul4", phases: [["База", 8], ["Гипертрофия", 16], ["Сила", 8], ["Гипертрофия", 12], ["Восстановление", 8]] },
+  { id: "cut", name: "Рельеф", desc: "Снижение жира с сохранением силы", tpl: "hybrid", phases: [["База", 8], ["Жиросжигание", 16], ["Сила", 8], ["Жиросжигание", 12], ["Поддержание", 8]] },
+  { id: "run10", name: "10 км", desc: "Пробежать 10 км быстрее", tpl: "run10", phases: [["База", 12], ["Объём", 12], ["Скорость", 12], ["Пик", 8], ["Восстановление", 8]] },
+  { id: "half", name: "Полумарафон", desc: "Подготовка к 21,1 км", tpl: "half", phases: [["База", 12], ["Объём", 16], ["Темп", 12], ["Подводка", 4], ["Восстановление", 8]] },
+  { id: "fit", name: "Общая форма", desc: "Сила, выносливость и здоровье", tpl: "full3", phases: [["База", 12], ["Развитие", 16], ["Сила", 8], ["Поддержание", 12], ["Восстановление", 4]] },
+];
+const GOAL_BY_ID = Object.fromEntries(GOALS.map((g) => [g.id, g]));
+const PHASE_COLORS = { "База": "#5B8DEF", "Сила": "#E0A458", "Пик": "#E57A6A", "Поддержание": "#45B8A6", "Восстановление": "#8B93A3", "Гипертрофия": "#B07FE0", "Жиросжигание": "#E0A458", "Развитие": "#45B8A6", "Объём": "#45B8A6", "Скорость": "#E57A6A", "Темп": "#E0A458", "Подводка": "#B07FE0" };
+// sets × reps @ % of estimated 1RM
+const SCHEME = {
+  "База": { s: 3, r: 10, pct: 0.65 }, "Гипертрофия": { s: 4, r: 8, pct: 0.72 }, "Жиросжигание": { s: 3, r: 12, pct: 0.62 },
+  "Развитие": { s: 3, r: 8, pct: 0.70 }, "Сила": { s: 4, r: 5, pct: 0.80 }, "Пик": { s: 5, r: 3, pct: 0.87 },
+  "Поддержание": { s: 3, r: 6, pct: 0.75 }, "Восстановление": { s: 2, r: 10, pct: 0.55 },
+  "Объём": { s: 3, r: 8, pct: 0.70 }, "Скорость": { s: 3, r: 6, pct: 0.75 }, "Темп": { s: 3, r: 6, pct: 0.75 }, "Подводка": { s: 2, r: 5, pct: 0.70 },
+};
+const BLOCK_MULT = [0.97, 1.0, 1.03, 0.85]; // week 4 of every block = deload
+
+// Programs. Each session: strength items (exercise ids) or a run.
+const TEMPLATES = [
+  { id: "full3", name: "Фулбоди 3 раза", days: [0, 2, 4], sessions: [
+    { title: "Фулбоди A", items: ["squat", "bench", "row", "plank"] },
+    { title: "Фулбоди B", items: ["deadlift", "ohp", "pullup", "crunch"] }] },
+  { id: "ul4", name: "Верх / низ 4 раза", days: [0, 1, 3, 5], sessions: [
+    { title: "Верх", items: ["bench", "row", "ohp", "pullup", "curl", "triceps"] },
+    { title: "Низ", items: ["squat", "rdl", "lunge", "calf", "plank"] }] },
+  { id: "s55", name: "Сила 5×5", days: [0, 2, 4], fixed: { s: 5, r: 5 }, sessions: [
+    { title: "5×5 A", items: ["squat", "bench", "row"] },
+    { title: "5×5 B", items: ["squat", "ohp", "deadlift"] }] },
+  { id: "novice", name: "Новичок", days: [0, 2, 4], sessions: [
+    { title: "Базовая", items: ["squat", "pushup", "dbrow", "lunge", "plank"] }] },
+  { id: "run10", name: "Бег 10 км", days: [1, 3, 5], sessions: [
+    { title: "Лёгкий бег", run: "easy" }, { title: "Интервалы", run: "intervals" }, { title: "Длинная пробежка", run: "long" }] },
+  { id: "half", name: "Полумарафон", days: [0, 2, 3, 5], sessions: [
+    { title: "Лёгкий бег", run: "easy" }, { title: "Темповый бег", run: "tempo" }, { title: "Интервалы", run: "intervals" }, { title: "Длинная пробежка", run: "long" }] },
+  { id: "hybrid", name: "Гибрид: сила + бег", days: [0, 1, 3, 5], sessions: [
+    { title: "Фулбоди A", items: ["squat", "bench", "row", "plank"] }, { title: "Лёгкий бег", run: "easy" },
+    { title: "Фулбоди B", items: ["deadlift", "ohp", "pullup", "crunch"] }, { title: "Длинная пробежка", run: "long" }] },
+];
+const TPL_BY_ID = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]));
+
+// ---------- calendar maths ----------
+const addDaysKey = (k, n) => { const d = dateFromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
+const daysBetween = (a, b) => Math.round((dateFromKey(b) - dateFromKey(a)) / MS_DAY);
+function planWeek(k) {
+  if (!plan) return null;
+  const w = Math.floor(daysBetween(plan.start, k) / 7);
+  if (w < 0 || w >= 52) return null;
+  const goal = GOAL_BY_ID[plan.goal];
+  let acc = 0;
+  for (let i = 0; i < goal.phases.length; i++) {
+    const [name, len] = goal.phases[i];
+    if (w < acc + len) {
+      const inPhase = w - acc;
+      return { week: w, phase: name, phaseIdx: i, phaseWeek: inPhase, phaseLen: len, blockWeek: inPhase % 4, deload: inPhase % 4 === 3 };
+    }
+    acc += len;
+  }
+  return null;
+}
+function phaseDates(i) {
+  const goal = GOAL_BY_ID[plan.goal];
+  const startW = goal.phases.slice(0, i).reduce((a, p) => a + p[1], 0);
+  return { from: addDaysKey(plan.start, startW * 7), to: addDaysKey(plan.start, (startW + goal.phases[i][1]) * 7 - 1) };
+}
+function isPlanDay(k) { return !!(plan && planWeek(k) && plan.days.includes(dowOf(dateFromKey(k)))); }
+function planDaysInWeek(w) { return [...plan.days].sort().map((d) => addDaysKey(plan.start, w * 7 + ((d - dowOf(dateFromKey(plan.start)) + 7) % 7))); }
+function weekCompletion(w) {
+  if (!plan || w < 0) return null;
+  const ds = planDaysInWeek(w).filter((k) => k <= todayKey);
+  if (!ds.length) return null;
+  return ds.filter((k) => done[k]).length / ds.length;
+}
+// Auto-adjustment: missed half a week → lighter; two full weeks → slightly heavier.
+function weekAdjust(w) {
+  const c1 = weekCompletion(w - 1), c2 = weekCompletion(w - 2);
+  if (c1 != null && c1 < 0.5 && w > 0) return { f: 0.92, note: "Прошлая неделя выполнена меньше чем наполовину — эта неделя облегчена на 8%." };
+  if (c1 === 1 && c2 === 1) return { f: 1.025, note: "Две недели всё по плану — веса подняты на 2,5%." };
+  return { f: 1, note: "" };
+}
+function sessionIndex(k) {
+  const sorted = [...plan.days].sort();
+  const w = planWeek(k).week;
+  return w * sorted.length + sorted.indexOf(dowOf(dateFromKey(k)));
+}
+const round25 = (v) => Math.max(2.5, Math.round(v / 2.5) * 2.5);
+function bestE1rm(exId, until = todayKey) {
+  let best = 0;
+  exSessions(exId).filter((s) => s.date <= until && daysBetween(s.date, until) <= 120).forEach((s) => { best = Math.max(best, sessionStats(s.sets).e1rm || 0); });
+  return best || null;
+}
+function bestReps(exId) {
+  let b = 0; exSessions(exId).forEach((s) => s.sets.forEach((x) => { b = Math.max(b, x.r || 0); })); return b || null;
+}
+function runTarget(kind, info) {
+  const g = plan.goal === "half" ? 21.1 : 10;
+  const prog = Math.min(1, info.week / 44);
+  const dl = info.deload ? 0.7 : 1;
+  const r1 = (v) => Math.round(v * 2) / 2;
+  if (kind === "easy") return { km: r1((3 + 4 * prog) * dl * (g > 15 ? 1.3 : 1)), text: "спокойно, можно говорить" };
+  if (kind === "long") return { km: r1((5 + (g * (g > 15 ? 0.9 : 1.2) - 5) * prog) * dl), text: "медленно, ровный темп" };
+  if (kind === "tempo") return { km: r1((3 + 5 * prog) * dl), text: "темп чуть быстрее комфортного" };
+  const reps = info.phase === "База" ? "6 × 400 м" : info.phase === "Скорость" || info.phase === "Темп" ? "6 × 800 м" : info.phase === "Пик" || info.phase === "Подводка" ? "4 × 1 км" : "8 × 400 м";
+  return { km: r1(5 * dl), text: `${info.deload ? "4 × 400 м" : reps}, отдых 2 мин трусцой` };
+}
+// The session planned for a date (or null).
+function plannedSession(k) {
+  if (!isPlanDay(k)) return null;
+  const info = planWeek(k), tpl = TPL_BY_ID[plan.template];
+  const sess = tpl.sessions[sessionIndex(k) % tpl.sessions.length];
+  const adj = weekAdjust(info.week);
+  if (sess.run) {
+    const rt = runTarget(sess.run, info);
+    return { k, info, title: sess.title, run: sess.run, km: rt.km, text: rt.text, adj };
+  }
+  const sc = tpl.fixed && !["Восстановление", "Подводка"].includes(info.phase) ? { ...SCHEME[info.phase], ...tpl.fixed } : SCHEME[info.phase];
+  const sets = info.deload ? Math.max(2, sc.s - 1) : sc.s;
+  const items = sess.items.map((id) => {
+    const ex = exInfo(id);
+    if (ex.kind === "time") return { exId: id, sets: Math.min(3, sets), t: Math.round(30 + 60 * Math.min(1, info.week / 40)) * (info.deload ? 0.75 : 1) | 0 };
+    if (ex.kind === "bw") {
+      const br = bestReps(id);
+      return { exId: id, sets, r: br ? Math.max(3, Math.round(br * (info.deload ? 0.6 : 0.8) * adj.f)) : sc.r };
+    }
+    const e1 = bestE1rm(id);
+    const reps = id === "deadlift" && tpl.fixed ? 5 : sc.r;
+    const s = id === "deadlift" && tpl.fixed ? 1 : sets;
+    return { exId: id, sets: s, r: reps, w: e1 ? round25(e1 * sc.pct * BLOCK_MULT[info.blockWeek] * adj.f) : null };
+  });
+  return { k, info, title: sess.title, items, adj };
+}
+function sessionLines(ps) {
+  if (!ps) return [];
+  if (ps.run) return [`${ps.title}: ${fmt1(ps.km)} км — ${ps.text}`];
+  return ps.items.map((it) => {
+    const ex = exInfo(it.exId);
+    if (it.t) return `${ex.name}: ${it.sets} × ${fmtTime(it.t)}`;
+    if (it.w != null) return `${ex.name}: ${it.sets}×${it.r} · ${fmt1(it.w)} кг`;
+    return `${ex.name}: ${it.sets}×${it.r}${ex.kind === "w" ? " · подберите вес с запасом 2 повтора" : ""}`;
+  });
+}
+function speakSession(ps) {
+  if (!ps) return "";
+  if (ps.run) return `${ps.title}, ${fmt1(ps.km)} километра, ${ps.text}.`;
+  return `${ps.title}: ` + ps.items.map((it) => {
+    const ex = exInfo(it.exId).name.toLowerCase();
+    if (it.t) return `${ex} ${it.sets} по ${spokenTime(it.t)}`;
+    return `${ex} ${it.sets} ${plural(it.sets, ["подход", "подхода", "подходов"])} по ${it.r}${it.w != null ? ` с весом ${fmt1(it.w)} кг` : ""}`;
+  }).join(", ") + ".";
+}
+// Log the planned session as done (sets as planned; can be edited afterwards).
+function executePlan(k) {
+  const ps = plannedSession(k);
+  if (!ps) return;
+  if (ps.run) {
+    const prevDet = details[k] ? { ...details[k] } : null;
+    details[k] = { ...(details[k] || {}), type: "run", note: `${fmt1(ps.km)} км, ${ps.title.toLowerCase()}` };
+    saveDetails();
+    setDay(k, true, { extraUndo: () => { if (prevDet) details[k] = prevDet; else delete details[k]; saveDetails(); } });
+    return;
+  }
+  ps.items.forEach((it) => {
+    const sets = Array.from({ length: it.sets }, () => (it.t ? { t: it.t } : it.w != null ? { w: it.w, r: it.r } : { r: it.r }));
+    addSets(k, it.exId, sets, { quiet: true });
+  });
+  showToast(`${ps.title}: записано по плану`);
+}
+
+// ---------- checkpoints every 13 weeks ----------
+function checkpoints() {
+  if (!plan) return [];
+  return [13, 26, 39, 52].map((w, i) => ({ n: i + 1, w, date: addDaysKey(plan.start, w * 7 - 1) }));
+}
+const MAIN_LIFTS = ["bench", "squat", "deadlift", "ohp", "pullup"];
+function checkpointCompare() {
+  const rows = [];
+  MAIN_LIFTS.forEach((id) => {
+    const before = exSessions(id).filter((s) => s.date < plan.start);
+    const after = exSessions(id).filter((s) => s.date >= plan.start);
+    if (!before.length && !after.length) return;
+    const val = (ss) => { const st = ss.map((s) => sessionStats(s.sets)); const w = Math.max(0, ...st.map((x) => x.topW || 0)); return w ? `${fmt1(w)} кг` : `${Math.max(0, ...ss.map((s) => Math.max(...s.sets.map((x) => x.r || 0))))} повт.`; };
+    rows.push([exInfo(id).name, before.length ? val(before) : "—", after.length ? val(after) : "—"]);
+  });
+  METRICS.forEach((m) => {
+    const s = metricSeries(m.id);
+    const b = s.filter((e) => e.date <= plan.start).pop() || s[0];
+    const a = s[s.length - 1];
+    if (!a) return;
+    rows.push([`${m.name}, ${m.unit}`, b ? fmt1(b[m.id]) : "—", fmt1(a[m.id])]);
+  });
+  const tr = doneKeys().filter((k) => k >= plan.start).length;
+  rows.push(["Тренировок с начала плана", "", String(tr)]);
+  return rows;
+}
+
+// ---------- guided warm-up / cool-down (runs in the timer) ----------
+function warmupSteps(k = todayKey) {
+  const ps = plannedSession(k);
+  const steps = [
+    ["Вращения головой и плечами", 30], ["Круги руками вперёд и назад", 30], ["Наклоны и повороты корпуса", 30],
+    ["Вращения тазом и коленями", 30], ["Приседания без веса", 40], ["Выпады на месте", 40], ["Бег на месте или прыжки", 60],
+  ];
+  if (ps && ps.run) steps.push(["Лёгкий бег трусцой", 300], ["Высокое бедро и захлёст голени", 60], ["Три ускорения по 20 секунд", 90]);
+  else if (ps && ps.items) {
+    const top = ps.items.find((it) => it.w);
+    if (top) {
+      const n = exInfo(top.exId).name.toLowerCase();
+      steps.push([`Разминочный подход: ${n}, пустой гриф × 10`, 60], [`${n}: ${fmt1(round25(top.w * 0.5))} кг × 5`, 75], [`${n}: ${fmt1(round25(top.w * 0.7))} кг × 3`, 90], [`${n}: ${fmt1(round25(top.w * 0.85))} кг × 1`, 90]);
+    }
+  }
+  return steps;
+}
+const COOLDOWN = [
+  ["Ходьба, восстанавливаем дыхание", 60], ["Растяжка передней поверхности бедра, правая", 30], ["Растяжка передней поверхности бедра, левая", 30],
+  ["Наклон к ногам: задняя поверхность бедра", 40], ["Растяжка ягодиц, правая", 30], ["Растяжка ягодиц, левая", 30],
+  ["Грудные мышцы у стены", 30], ["Широчайшие: вытяжение рук вверх", 30], ["Икры у стены", 30], ["Дыхание: вдох на 4, выдох на 6", 60],
+];
+function startGuided(title, steps) {
+  guidedTitle = title;
+  guidedPhases = steps.map(([label, dur], i) => ({ kind: i % 2 ? "rest" : "work", label, dur, round: i + 1 }));
+  openTimer();
+  tMode = "guided";
+  resetTimer();
+  startTimer();
+}
+
+// ---------- plan screen ----------
+let draft = null;
+function nextMondayKey() { const d = new Date(today); d.setDate(d.getDate() + ((7 - dowOf(d)) % 7 || 7)); return keyOf(d); }
+const WD = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+function h(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function chipRow(items, isOn, onPick) {
+  const row = h("div", "chips");
+  items.forEach(([id, label]) => {
+    const b = h("button", "chip" + (isOn(id) ? " on" : ""), label); b.type = "button";
+    b.addEventListener("click", () => onPick(id)); row.appendChild(b);
+  });
+  return row;
+}
+function renderPlan() {
+  const root = document.getElementById("plan-root");
+  if (!root) return;
+  root.innerHTML = "";
+  if (!plan || draft) { renderBuilder(root); return; }
+  const goal = GOAL_BY_ID[plan.goal], tpl = TPL_BY_ID[plan.template];
+  const info = planWeek(todayKey);
+
+  // header + timeline
+  const head = h("section", "panel plan-head");
+  const t = h("div", "plan-title", `${goal.name} · ${tpl.name}`);
+  const sub = h("div", "plan-sub", info
+    ? `Неделя ${info.week + 1} из 52 · фаза «${info.phase}» · блок ${Math.floor(info.phaseWeek / 4) + 1}, неделя ${info.blockWeek + 1} из 4${info.deload ? " (разгрузка)" : ""}`
+    : todayKey < plan.start ? `Старт ${shortDate(plan.start)} · ${WD.filter((_, i) => plan.days.includes(i)).join(", ")}` : "План на год завершён");
+  const bar = h("div", "plan-timeline");
+  let acc = 0;
+  goal.phases.forEach(([name, len], i) => {
+    const seg = h("div", "tl-seg"); seg.style.flex = String(len); seg.style.background = PHASE_COLORS[name] || "#5B8DEF";
+    seg.title = `${name}: ${shortDate(phaseDates(i).from)} — ${shortDate(phaseDates(i).to)}`;
+    bar.appendChild(seg); acc += len;
+  });
+  if (info) { const mk = h("div", "tl-mark"); mk.style.left = `${((info.week + 0.5) / 52) * 100}%`; bar.appendChild(mk); }
+  const legend = h("div", "tl-legend");
+  goal.phases.forEach(([name], i) => {
+    const s = h("span"); const dot = h("i"); dot.style.background = PHASE_COLORS[name];
+    s.append(dot, `${name} с ${shortDate(phaseDates(i).from)}`); legend.appendChild(s);
+  });
+  head.append(t, sub, bar, legend);
+  const adj = info ? weekAdjust(info.week) : null;
+  if (adj && adj.note) head.appendChild(h("div", "plan-adjust", adj.note));
+  root.appendChild(head);
+
+  // this week
+  const wk = h("section", "panel");
+  const wh = h("div", "panel-head"); wh.append(h("span", "panel-title", "Эта неделя"));
+  const w = info ? info.week : todayKey < plan.start ? 0 : null;
+  if (w != null) {
+    const comp = weekCompletion(w);
+    wh.append(h("span", "panel-meta", comp != null ? `выполнено ${Math.round(comp * 100)}%` : ""));
+    wk.appendChild(wh);
+    planDaysInWeek(w).forEach((k) => {
+      const ps = plannedSession(k);
+      const row = h("button", "plan-day"); row.type = "button";
+      const st = done[k] ? "done" : k === todayKey ? "today" : k < todayKey ? "missed" : "next";
+      row.classList.add(st);
+      const left = h("div", "pd-left");
+      left.append(h("div", "pd-date", `${WD[dowOf(dateFromKey(k))]}, ${shortDate(k)}`), h("div", "pd-title", ps ? ps.title : "—"));
+      const lines = h("div", "pd-lines", sessionLines(ps).join(" · "));
+      left.appendChild(lines);
+      const badge = h("span", "pd-badge", { done: "✓ выполнено", today: "сегодня", missed: "пропущено", next: "" }[st]);
+      row.append(left, badge);
+      row.addEventListener("click", () => openDay(k));
+      wk.appendChild(row);
+    });
+  } else { wk.appendChild(wh); }
+  root.appendChild(wk);
+
+  // next weeks preview
+  if (info && info.week < 51) {
+    const nx = h("section", "panel");
+    const nh = h("div", "panel-head"); nh.append(h("span", "panel-title", "Следующие недели")); nx.appendChild(nh);
+    for (let i = 1; i <= 3 && info.week + i < 52; i++) {
+      const fk = addDaysKey(plan.start, (info.week + i) * 7);
+      const fi = planWeek(fk);
+      const row = h("div", "plan-week-row");
+      const dot = h("i"); dot.style.background = PHASE_COLORS[fi.phase];
+      row.append(dot, h("span", "", `Неделя ${fi.week + 1}: ${fi.phase}${fi.deload ? ", разгрузка" : ""}`), h("span", "panel-meta", `${shortDate(fk)}`));
+      nx.appendChild(row);
+    }
+    root.appendChild(nx);
+  }
+
+  // checkpoints
+  const cp = h("section", "panel");
+  const ch = h("div", "panel-head"); ch.append(h("span", "panel-title", "Контрольные точки")); cp.appendChild(ch);
+  checkpoints().forEach((c) => {
+    const row = h("div", "plan-week-row cp-row");
+    const passed = c.date <= todayKey;
+    row.append(h("i", passed ? "cp-done" : "cp-next"), h("span", "", `Точка ${c.n}: тест силы, замеры, фото двойника`), h("span", "panel-meta", shortDate(c.date)));
+    cp.appendChild(row);
+  });
+  const cmpBtn = h("button", "ghost-btn", "Сравнить «было / стало»"); cmpBtn.type = "button";
+  cmpBtn.addEventListener("click", () => openCheckpoint());
+  cp.appendChild(cmpBtn);
+  root.appendChild(cp);
+
+  // actions
+  const act = h("section", "panel plan-actions");
+  const b1 = h("button", "ghost-btn", "Разминка"); b1.type = "button"; b1.addEventListener("click", () => startGuided("Разминка", warmupSteps()));
+  const b2 = h("button", "ghost-btn", "Заминка"); b2.type = "button"; b2.addEventListener("click", () => startGuided("Заминка", COOLDOWN));
+  const b3 = h("button", "ghost-btn", "Изменить план"); b3.type = "button"; b3.addEventListener("click", () => { draft = { ...plan }; renderPlan(); });
+  const b4 = h("button", "ghost-btn danger", "Удалить план"); b4.type = "button";
+  b4.addEventListener("click", () => { if (!confirm("Удалить годовой план? Отметки и подходы останутся.")) return; const old = plan; plan = null; savePlan(); render(); showToast("План удалён", () => { plan = old; savePlan(); render(); }); });
+  act.append(b1, b2, b3, b4);
+  root.appendChild(act);
+}
+function renderBuilder(root) {
+  if (!draft) draft = { goal: "strength", template: "s55", days: [...TPL_BY_ID.s55.days], start: nextMondayKey() };
+  const p = h("section", "panel");
+  p.append(h("div", "plan-title", "План на год"), h("p", "twin-intro", "Выберите цель и программу — приложение разложит год на фазы по 4 недели (3 недели нагрузки и неделя разгрузки), подставит веса из вашей истории и будет подстраиваться под пропуски и прогресс."));
+  p.append(h("div", "field-label", "Цель"));
+  p.appendChild(chipRow(GOALS.map((g) => [g.id, g.name]), (id) => draft.goal === id, (id) => { draft.goal = id; draft.template = GOAL_BY_ID[id].tpl; draft.days = [...TPL_BY_ID[draft.template].days]; renderPlan(); }));
+  p.appendChild(h("div", "hint", GOAL_BY_ID[draft.goal].desc));
+  p.append(h("div", "field-label", "Программа"));
+  p.appendChild(chipRow(TEMPLATES.map((t) => [t.id, t.name]), (id) => draft.template === id, (id) => { draft.template = id; draft.days = [...TPL_BY_ID[id].days]; renderPlan(); }));
+  const tpl = TPL_BY_ID[draft.template];
+  p.appendChild(h("div", "hint", tpl.sessions.map((s) => s.run ? s.title : `${s.title}: ${s.items.map((i) => exInfo(i).name.toLowerCase()).join(", ")}`).join(" · ")));
+  p.append(h("div", "field-label", `Дни тренировок · ${draft.days.length} в неделю`));
+  p.appendChild(chipRow(WD.map((d, i) => [i, d]), (i) => draft.days.includes(i), (i) => {
+    draft.days = draft.days.includes(i) ? draft.days.filter((x) => x !== i) : [...draft.days, i].sort();
+    if (!draft.days.length) draft.days = [i];
+    renderPlan();
+  }));
+  p.append(h("div", "field-label", "Начало"));
+  const inp = document.createElement("input"); inp.type = "date"; inp.value = draft.start; inp.className = "plan-date";
+  inp.addEventListener("change", () => { draft.start = inp.value || draft.start; });
+  p.appendChild(inp);
+  const goal = GOAL_BY_ID[draft.goal];
+  p.appendChild(h("div", "hint", `Фазы: ${goal.phases.map(([n, l]) => `${n} ${l} нед.`).join(" → ")}`));
+  const go = h("button", "settings-close", plan ? "Сохранить изменения" : "Построить план на год"); go.type = "button";
+  go.addEventListener("click", () => {
+    const old = plan;
+    plan = { goal: draft.goal, template: draft.template, days: draft.days, start: draft.start, created: todayKey };
+    draft = null; savePlan(); render();
+    showToast("План на год построен", () => { plan = old; savePlan(); render(); });
+  });
+  p.appendChild(go);
+  if (plan) { const c = h("button", "ghost-btn", "Отмена"); c.type = "button"; c.addEventListener("click", () => { draft = null; renderPlan(); }); p.appendChild(c); }
+  root.appendChild(p);
+}
+function openCheckpoint() {
+  const rows = checkpointCompare();
+  const box = document.getElementById("cp-body");
+  box.innerHTML = "";
+  const tbl = h("div", "cp-table");
+  [["", `до ${shortDate(plan.start)}`, "сейчас"], ...rows].forEach((r, i) => r.forEach((c, j) => tbl.appendChild(h("div", (i === 0 ? "h " : "") + (j === 0 ? "n" : "v"), c))));
+  box.appendChild(tbl);
+  document.getElementById("cp-backdrop").hidden = false;
+}
+document.getElementById("cp-close").addEventListener("click", () => { document.getElementById("cp-backdrop").hidden = true; });
+document.getElementById("cp-twin").addEventListener("click", () => { document.getElementById("cp-backdrop").hidden = true; setTab("dash"); document.getElementById("twin-panel").scrollIntoView({ behavior: "smooth" }); });
+
+// day sheet: planned session block
+function renderDayPlan() {
+  const box = document.getElementById("day-plan");
+  if (!box) return;
+  box.innerHTML = "";
+  const ps = dayKey ? plannedSession(dayKey) : null;
+  if (!ps) { box.hidden = true; return; }
+  box.hidden = false;
+  box.append(h("div", "field-label", `По плану · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""}`), h("div", "dp-title", ps.title));
+  sessionLines(ps).forEach((l) => box.appendChild(h("div", "dp-line", l)));
+  const b = h("button", "ghost-btn dp-go", done[dayKey] ? "Добавить подходы по плану" : "Выполнено по плану"); b.type = "button";
+  b.addEventListener("click", () => { const k = dayKey; executePlan(k); dayDraft.done = true; if (!dayDraft.type && details[k]?.type) dayDraft.type = details[k].type; renderDaySheet(); renderDaySets(); renderDayPlan(); });
+  box.appendChild(b);
+}
+
+// medals for the plan
+ACHIEVEMENTS.push(
+  { id: "pweek", mark: "П", name: "Неделя плана без пропусков", test: () => { if (!plan) return false; for (let w = 0; w < 52; w++) { if (addDaysKey(plan.start, w * 7 + 6) >= todayKey) break; if (weekCompletion(w) === 1) return true; } return false; } },
+  { id: "pphase", mark: "Ф", name: "Фаза плана пройдена", test: () => !!(plan && phaseDates(0).to < todayKey) },
+  { id: "pcheck", mark: "КТ", name: "Контрольная точка", test: () => !!(plan && checkpoints().some((c) => c.date < todayKey)) },
+);

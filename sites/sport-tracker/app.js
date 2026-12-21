@@ -106,6 +106,7 @@ function openDay(k) {
   document.getElementById("set-n").value = 1;
   document.getElementById("set-hint").textContent = "Или скажите тренеру: «Жим лёжа 60 на 10, три подхода»";
   try { renderDaySets(); } catch {}
+  try { renderDayPlan(); } catch {}
   document.getElementById("day-backdrop").hidden = false;
 }
 function renderDaySheet() {
@@ -562,6 +563,7 @@ function spokenDur(sec) {
   return r ? `${mm} ${r === 30 ? "тридцать секунд" : secWord(r)}` : mm;
 }
 function coachPhase(p) {
+  if (tMode === "guided") { say(`${p.label}. ${spokenDur(p.dur)}`, true); return; }
   if (tMode === "rest") { say(`Отдых. ${spokenDur(p.dur)}`, true); return; }
   if (p.kind === "prep") { say(`Приготовьтесь. ${tcfg.rounds} ${plural(tcfg.rounds, ["раунд", "раунда", "раундов"])} по ${secWord(tcfg.work)}`, true); return; }
   if (p.kind === "work") {
@@ -588,6 +590,7 @@ const REST_PRESETS = [30, 45, 60, 90, 120, 180];
 const DIAL_C = 2 * Math.PI * 46;
 const ts = document.getElementById("timer-screen");
 let tMode = "interval";
+let guidedPhases = [], guidedTitle = "Разминка";
 let T = null; // running/paused session state
 let tTick = null, wakeLock = null, audioCtx = null;
 let swLaps = [];
@@ -619,6 +622,7 @@ async function keepAwake(on) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && T && T.running) keepAwake(true); });
 
 function buildPhases() {
+  if (tMode === "guided") return guidedPhases.map((p) => ({ ...p }));
   if (tMode === "rest") return [{ kind: "rest", label: "Отдых", dur: tcfg.restDur }];
   const ph = [{ kind: "prep", label: "Приготовьтесь", dur: 5 }];
   for (let r = 1; r <= tcfg.rounds; r++) {
@@ -655,6 +659,7 @@ function renderTimerConfig() {
   });
   document.querySelectorAll("#timer-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.mode === tMode));
   document.getElementById("cfg-interval").hidden = tMode !== "interval";
+  document.getElementById("timer-tabs").classList.toggle("guided", tMode === "guided");
   document.getElementById("cfg-rest-mode").hidden = tMode !== "rest";
   document.getElementById("cfg-stopwatch").hidden = tMode !== "stopwatch";
   const snd = document.getElementById("timer-sound");
@@ -703,7 +708,7 @@ function drawTimer() {
     ts.dataset.kind = "work";
     document.getElementById("dial-phase").textContent = "Готово";
     document.getElementById("dial-time").textContent = "0:00";
-    document.getElementById("dial-sub").textContent = tMode === "interval" ? `${tcfg.rounds} ${plural(tcfg.rounds, ["раунд", "раунда", "раундов"])} позади` : "";
+    document.getElementById("dial-sub").textContent = tMode === "interval" ? `${tcfg.rounds} ${plural(tcfg.rounds, ["раунд", "раунда", "раундов"])} позади` : tMode === "guided" ? `${guidedTitle} завершена` : "";
     document.getElementById("dial-next").textContent = "";
     setDial(1);
     return;
@@ -713,10 +718,13 @@ function drawTimer() {
   const idleShow = phases.find((x) => x.kind !== "prep") || p;
   const left = T ? Math.max(0, (T.running ? T.end - Date.now() : T.left) / 1000) : idleShow.dur;
   ts.dataset.kind = T && T.started ? p.kind : "";
-  document.getElementById("dial-phase").textContent = T && T.started ? p.label : tMode === "rest" ? "Отдых" : "Готов";
+  document.getElementById("dial-phase").textContent = tMode === "guided" ? (T && T.started ? p.label : guidedTitle) : T && T.started ? p.label : tMode === "rest" ? "Отдых" : "Готов";
   document.getElementById("dial-time").textContent = fmtSec(Math.ceil(left - 1e-6));
   let sub = "";
-  if (tMode === "interval") {
+  if (tMode === "guided") {
+    const total = phases.slice(i).reduce((s, x) => s + x.dur, 0) - (p.dur - left);
+    sub = `Шаг ${i + 1} из ${phases.length} · всего ${fmtSec(Math.ceil(total))}`;
+  } else if (tMode === "interval") {
     const total = phases.slice(i).reduce((s, x) => s + x.dur, 0) - (p.dur - left);
     sub = p.round ? `Раунд ${p.round} из ${tcfg.rounds} · всего ${fmtSec(Math.ceil(total))}` : `всего ${fmtSec(Math.ceil(total))}`;
   }
@@ -761,10 +769,11 @@ function finishTimer() {
   clearInterval(tTick); tTick = null;
   keepAwake(false);
   beep(988, 200, 0.3); setTimeout(() => beep(1319, 420, 0.3), 230);
-  if (tMode === "rest") say("Отдых окончен. Подход! Поехали", true);
+  if (tMode === "guided") say(`${guidedTitle} завершена. ${guidedTitle === "Разминка" ? "Можно начинать тренировку" : "Отличная работа"}`, true);
+  else if (tMode === "rest") say("Отдых окончен. Подход! Поехали", true);
   else say(`Тренировка завершена. ${tcfg.rounds} ${plural(tcfg.rounds, ["раунд", "раунда", "раундов"])}. Отличная работа!`, true);
   buzz([200, 100, 200, 100, 400]);
-  document.getElementById("timer-mark").hidden = !!done[todayKey];
+  document.getElementById("timer-mark").hidden = !!done[todayKey] || tMode === "guided";
   drawTimer();
 }
 function startTimer() {
@@ -1607,6 +1616,7 @@ function render() {
     }
     if (det && det.note) btn.classList.add("has-note");
     btn.setAttribute("aria-label", `День ${d}` + (isWeekend ? ", выходной" : "") + (isToday ? ", сегодня" : "") + (isDone ? ", выполнено" : ", не выполнено") + (det?.type ? `, ${TYPE_BY_ID[det.type]?.name || ""}` : "") + (det?.note ? ", есть заметка" : ""));
+    try { if (!isDone && k >= todayKey && isPlanDay(k)) { btn.classList.add("planned"); btn.setAttribute("aria-label", btn.getAttribute("aria-label") + ", по плану"); } } catch {}
     attachDayPress(btn, k);
     cell.appendChild(btn);
     grid.appendChild(cell);
@@ -1617,6 +1627,8 @@ function render() {
   renderTypeBreakdown();
   try { renderMuscles(); } catch {}
   try { renderExercises(); } catch {}
+  try { renderPlan(); } catch {}
+  try { renderDash(); } catch {}
   renderWeeksChart();
   renderBody();
   try { renderTwin(); } catch {}

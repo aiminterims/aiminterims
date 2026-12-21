@@ -34,6 +34,7 @@
     </div>
   </header>
 
+  <div class="tab" data-tab="cal">
   <div class="banner" id="body-banner" hidden>
     <span id="body-banner-text">Пора записать вес</span>
     <button type="button" class="banner-btn" id="body-banner-btn">Записать</button>
@@ -114,7 +115,14 @@
     </div>
     <div class="type-breakdown" id="type-breakdown"></div>
   </section>
+  </div>
 
+  <div class="tab" data-tab="dash" hidden>
+  <section class="panel today-card" id="today-card"></section>
+  <section class="panel" id="level-card"></section>
+  <section class="panel" id="kpi-card"></section>
+  <section class="panel" id="readiness-card"></section>
+  <section class="panel" id="records-card"></section>
   <section class="panel" id="muscle-panel">
     <div class="panel-head">
       <span class="panel-title">Мышцы</span>
@@ -148,6 +156,8 @@
     </div>
     <div class="chart" id="weeks-chart"></div>
   </section>
+
+  <section class="panel" id="body-dash-card"></section>
 
   <section class="panel" id="body-panel">
     <div class="panel-head">
@@ -198,6 +208,8 @@
     </div>
   </section>
 
+  <section class="panel" id="year-card"></section>
+
   <section class="panel">
     <div class="panel-head">
       <span class="panel-title" id="heat-title">Год</span>
@@ -207,6 +219,8 @@
     <div class="heatmap" id="heatmap"></div>
   </section>
 
+  <section class="panel" id="challenges-card"></section>
+
   <section class="panel">
     <div class="panel-head">
       <span class="panel-title">Достижения</span>
@@ -214,6 +228,13 @@
     </div>
     <div class="badges" id="badges"></div>
   </section>
+
+  <section class="panel" id="reports-card"></section>
+  </div>
+
+  <div class="tab" data-tab="plan" hidden>
+    <div id="plan-root"></div>
+  </div>
 
   <p class="footer-note">Данные хранятся только на этом устройстве</p>
 </main>
@@ -285,6 +306,12 @@
   <button type="button" class="ghost-btn" id="timer-mark" hidden>Отметить тренировку сегодня</button>
 </div>
 
+<nav class="tabbar" id="tabbar" aria-label="Разделы">
+  <button type="button" data-tab="cal" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Календарь</span></button>
+  <button type="button" data-tab="dash"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="9" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="15.5" width="7" height="5" rx="2"/></svg><span>Дашборд</span></button>
+  <button type="button" data-tab="plan"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7.5 15l4-4 3 3 5-6"/></svg><span>План</span></button>
+</nav>
+
 <button type="button" class="mic-fab" id="mic-fab" aria-label="Голосовой тренер: скажите, что записать или спросить">
   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>
 </button>
@@ -318,6 +345,7 @@
 <div class="settings-backdrop" id="day-backdrop" hidden>
   <div class="settings-panel">
     <h2 id="day-title">День</h2>
+    <div class="day-plan" id="day-plan" hidden></div>
     <button type="button" class="done-toggle" id="day-done" aria-pressed="false">
       <span class="done-box"></span><span>Тренировка была</span>
     </button>
@@ -378,6 +406,20 @@
     <button type="button" class="settings-close" id="exs-log">Записать подходы сегодня</button>
     <div class="field-label hist-label">История</div>
     <div id="exs-history"></div>
+  </div>
+</div>
+
+<div class="settings-backdrop" id="cp-backdrop" hidden>
+  <div class="settings-panel">
+    <div class="voice-head">
+      <h2>Было / стало</h2>
+      <button type="button" class="icon-btn" id="cp-close" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p class="hint">Контрольная точка: сравнение с моментом старта плана. В день точки сделайте тест силы (рабочий подход на максимум), запишите замеры и обновите фото двойника.</p>
+    <div id="cp-body"></div>
+    <button type="button" class="ghost-btn" id="cp-twin">Открыть цифрового двойника</button>
   </div>
 </div>
 
@@ -445,6 +487,8 @@
 <script src="./anatomy.js"></script>
 <script src="./app.js"></script>
 <script src="./sets.js"></script>
+<script src="./plan.js"></script>
+<script src="./dash.js"></script>
 <script src="./voice.js"></script>
 </body>
 </html>

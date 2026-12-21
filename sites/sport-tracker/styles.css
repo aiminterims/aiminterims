@@ -843,3 +843,49 @@ body { padding: 14px 14px 40px; }
 .twin-horizons { flex-wrap: nowrap; gap: 6px; }
 .twin-horizons .chip { padding: 7px 9px; flex: 1; justify-content: center; }
 .twin-horizons .chip { white-space: nowrap; font-size: 12px; padding: 7px 4px; }
+
+/* ---------- voice coach ---------- */
+.mic-fab {
+  position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 12;
+  width: 58px; height: 58px; border-radius: 50%; border: none;
+  background: var(--accent); color: #0E1420; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+.mic-fab:active { transform: scale(0.94); }
+.toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
+body { padding-bottom: 96px; }
+
+.voice-panel { padding-top: 16px; }
+.voice-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.voice-head h2 { margin: 0; }
+.voice-head .icon-btn { width: 30px; height: 30px; }
+.voice-orb {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 84px; height: 84px; margin: 10px auto 12px; border-radius: 50%; border: none; cursor: pointer;
+  background: var(--accent); color: #0E1420;
+}
+.voice-orb .ring {
+  position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); opacity: 0;
+}
+.voice-panel.listening .voice-orb .ring { animation: orb 1.6s ease-out infinite; }
+.voice-panel.listening .voice-orb .r2 { animation-delay: 0.8s; }
+@keyframes orb { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .voice-panel.listening .voice-orb .ring { animation: none; opacity: 0.5; transform: scale(1.2); } }
+.voice-panel.thinking .voice-orb { background: var(--surface-2); color: var(--ink-dim); }
+.voice-state { text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-dim); margin-bottom: 8px; }
+.voice-panel.listening .voice-state { color: var(--accent); }
+.voice-heard { text-align: center; font-size: 15px; color: var(--ink); min-height: 20px; margin-bottom: 10px; line-height: 1.4; }
+.voice-heard:empty { display: none; }
+.voice-reply {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+  padding: 12px 13px; font-size: 14px; line-height: 1.5; color: var(--ink); margin-bottom: 10px;
+}
+.voice-reply[hidden] { display: none; }
+.voice-reply.miss { color: var(--ink-dim); }
+.voice-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.voice-actions:empty { display: none; }
+.voice-actions .ghost-btn { margin: 0; padding: 10px; font-size: 13px; }
+.voice-examples { margin-bottom: 4px; }
+.voice-examples .chip { font-size: 12px; font-weight: 500; }
+.mic-fab { z-index: 9; }

@@ -259,6 +259,31 @@
   <button type="button" class="ghost-btn" id="timer-mark" hidden>Отметить тренировку сегодня</button>
 </div>
 
+<button type="button" class="mic-fab" id="mic-fab" aria-label="Голосовой тренер: скажите, что записать или спросить">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>
+</button>
+
+<div class="settings-backdrop" id="voice-backdrop" hidden>
+  <div class="settings-panel voice-panel">
+    <div class="voice-head">
+      <h2>Тренер</h2>
+      <button type="button" class="icon-btn" id="voice-close" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <button type="button" class="voice-orb" id="voice-orb" aria-label="Говорить">
+      <span class="ring r1"></span><span class="ring r2"></span>
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>
+    </button>
+    <div class="voice-state" id="voice-state">Нажмите и говорите</div>
+    <div class="voice-heard" id="voice-heard"></div>
+    <div class="voice-reply" id="voice-reply" hidden></div>
+    <div class="voice-actions" id="voice-actions"></div>
+    <div class="field-label">Например</div>
+    <div class="chips voice-examples" id="voice-examples"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden>
   <span class="toast-text" id="toast-text"></span>
   <button type="button" class="toast-action" id="toast-undo">Отменить</button>
@@ -353,5 +378,6 @@
 </div>
 
 <script src="./app.js"></script>
+<script src="./voice.js"></script>
 </body>
 </html>

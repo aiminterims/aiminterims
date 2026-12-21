@@ -1154,6 +1154,7 @@ const unlockedIds = () => {
 // --- toast with undo ---
 let toastTimer = null, undoFn = null;
 function showToast(text, undo) {
+  if (window.voiceOpen) { window.voiceUndo = undo || window.voiceUndo || null; return; } // the coach sheet shows its own undo
   document.getElementById("toast-text").textContent = text;
   undoFn = undo || null;
   document.getElementById("toast-undo").hidden = !undo;

@@ -4,7 +4,7 @@
 // uses {cache:"no-store"} to bypass the browser's own HTTP cache too, not just
 // this Cache Storage — otherwise a precache or a "fresh" fetch could silently
 // pick up an old disk-cached response and the page would never actually update.
-const CACHE = "sport-tracker-v4";
+const CACHE = "sport-tracker-v5";
 const FILES = ["./", "./index.html", "./app.js", "./styles.css", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {

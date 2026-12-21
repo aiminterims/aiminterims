@@ -1,12 +1,12 @@
 {
-  "name": "Спорт — календарь",
+  "name": "Спорт",
   "short_name": "Спорт",
-  "description": "Трекер спортивных дней: календарь месяца, цель на месяц и на год",
+  "description": "Трекер тренировок: календарь, цели на месяц и год, серии",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FFD3BF",
-  "theme_color": "#4A1A0E",
+  "background_color": "#10131A",
+  "theme_color": "#10131A",
   "orientation": "portrait-primary",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },

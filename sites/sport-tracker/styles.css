@@ -225,7 +225,7 @@ body {
   gap: 6px;
 }
 
-.month-nav button {
+.month-nav > button:not(.today-btn) {
   width: 30px;
   height: 30px;
   flex: none;
@@ -239,7 +239,7 @@ body {
   justify-content: center;
 }
 
-.today-btn {
+.month-nav .today-btn {
   flex: none;
   height: 26px;
   padding: 0 10px;
@@ -451,3 +451,6 @@ body {
   font-size: 14px;
   cursor: pointer;
 }
+
+.wordmark { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.wordmark img { border-radius: 7px; display: block; }

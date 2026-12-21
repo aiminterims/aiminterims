@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Спорт — календарь</title>
+<meta name="description" content="Трекер спортивных дней: календарь месяца, цель на месяц и на год" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" href="./icons/icon-192.png" />
+<link rel="apple-touch-icon" href="./icons/icon-192.png" />
+<meta name="theme-color" content="#22242b" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<main class="card">
+  <div class="top-row">
+    <button class="icon-btn" id="open-settings" aria-label="Настройки фона" title="Настройки фона">⚙</button>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-tile">
+      <div class="label">% за месяц</div>
+      <div class="value" id="month-percent">0%</div>
+    </div>
+    <div class="stat-tile">
+      <div class="label">% за год</div>
+      <div class="value" id="year-percent">0%</div>
+    </div>
+  </div>
+
+  <div class="goal-rows">
+    <div class="goal-row">
+      <span class="name">Дней в месяце: <span id="month-count">0/0</span></span>
+      <button class="stepper" id="month-goal-dec" aria-label="Уменьшить цель на месяц">−</button>
+      <span class="goal-value" id="month-goal-value">20</span>
+      <button class="stepper" id="month-goal-inc" aria-label="Увеличить цель на месяц">+</button>
+    </div>
+    <div class="goal-row">
+      <span class="name">Дней за год: <span id="year-count">0/0</span></span>
+      <button class="stepper" id="year-goal-dec" aria-label="Уменьшить цель на год">−</button>
+      <span class="goal-value" id="year-goal-value">150</span>
+      <button class="stepper" id="year-goal-inc" aria-label="Увеличить цель на год">+</button>
+    </div>
+  </div>
+
+  <div class="month-nav">
+    <button id="prev-month" aria-label="Предыдущий месяц">‹</button>
+    <div class="month-title-wrap">
+      <button type="button" class="month-title" id="month-title">Месяц</button>
+      <input type="month" class="month-picker-input" id="month-picker" aria-label="Выбрать месяц и год" />
+    </div>
+    <button id="next-month" aria-label="Следующий месяц">›</button>
+  </div>
+
+  <div class="dow-row" id="dow-row"></div>
+  <div class="grid" id="grid"></div>
+
+  <p class="footer-note">Данные хранятся только на этом устройстве.</p>
+</main>
+
+<div class="settings-backdrop" id="settings-backdrop" hidden>
+  <div class="settings-panel">
+    <h2>Фон приложения</h2>
+    <div class="swatches" id="bg-swatches">
+      <div class="swatch none" data-value="" title="Прозрачный"></div>
+      <div class="swatch" data-value="#121212" style="background:#121212" title="Чёрный"></div>
+      <div class="swatch" data-value="#1B2A4A" style="background:#1B2A4A" title="Тёмно-синий"></div>
+      <div class="swatch" data-value="#2E1620" style="background:#2E1620" title="Тёмно-бордовый"></div>
+      <div class="swatch" data-value="#14301F" style="background:#14301F" title="Тёмно-зелёный"></div>
+      <div class="swatch" data-value="#FFD3BF" style="background:#FFD3BF" title="Персиковый"></div>
+    </div>
+    <div class="custom-color-row">
+      <input type="color" id="bg-custom" value="#121212" />
+      <span>Свой цвет</span>
+    </div>
+    <button class="settings-close" id="close-settings">Готово</button>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>

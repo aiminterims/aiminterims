@@ -1,0 +1,318 @@
+:root {
+  --ground: transparent;
+  --ink: #FFFFFF;
+  --soft: rgba(255, 255, 255, 0.78);
+  --red: #CC3B3B;
+  --weekend: #E2897D;
+  --green: #2E9E5B;
+  --on-green: #FFFFFF;
+  --track: rgba(255, 255, 255, 0.16);
+  --track-strong: rgba(255, 255, 255, 0.28);
+  --ring: #FFFFFF;
+  --shadow: 0 0 1px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.9);
+  --outline: 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: -apple-system, Roboto, "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  display: flex;
+  justify-content: center;
+  padding: 24px 12px 48px;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  background: transparent;
+  border-radius: 24px;
+  padding: 20px;
+  position: relative;
+}
+
+.text, .stat-tile .label, .stat-tile .value, .goal-row, .month-title, .footer-note,
+.dow-row span, .icon-btn, .month-nav button, .stepper, .goal-value {
+  text-shadow: var(--shadow);
+}
+
+.top-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--track);
+  box-shadow: var(--outline);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stats-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stat-tile {
+  flex: 1;
+  background: var(--track);
+  box-shadow: var(--outline);
+  border-radius: 16px;
+  padding: 12px 10px;
+  text-align: center;
+  text-shadow: var(--shadow);
+}
+
+.stat-tile .label {
+  font-size: 12px;
+  color: var(--soft);
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.stat-tile .value {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+
+.month-nav button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  border: none;
+  background: var(--track);
+  box-shadow: var(--outline);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.month-title-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.month-title {
+  font-weight: 800;
+  font-size: 15px;
+  text-transform: capitalize;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  text-align: center;
+  cursor: pointer;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.month-picker-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  cursor: pointer;
+}
+
+.goal-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.goal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--soft);
+  font-weight: 700;
+}
+
+.goal-row .name { flex: 1; }
+
+.stepper {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--track);
+  box-shadow: var(--outline);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stepper:disabled { opacity: 0.4; cursor: default; }
+
+.goal-value { min-width: 28px; text-align: center; font-weight: 800; color: var(--ink); text-shadow: var(--shadow); }
+
+.dow-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 6px;
+}
+.dow-row span {
+  text-align: center;
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 700;
+}
+.dow-row span.weekend { color: #FFD9D2; font-weight: 800; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cell.blank { visibility: hidden; }
+
+.day {
+  width: 100%;
+  height: 100%;
+  max-width: 44px;
+  max-height: 44px;
+  border: none;
+  background: var(--red);
+  color: var(--on-green);
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.day.weekend:not(.done) {
+  background: var(--weekend);
+  color: #3A0E0E;
+  border-radius: 10px;
+}
+.day.done {
+  background: var(--green);
+  color: var(--on-green);
+  border-radius: 50%;
+}
+.day.today { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 4px rgba(0, 0, 0, 0.5); }
+
+.footer-note {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--soft);
+  text-align: center;
+  font-weight: 700;
+}
+
+/* Settings panel */
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 10;
+}
+.settings-backdrop[hidden] { display: none; }
+
+.settings-panel {
+  width: 100%;
+  max-width: 420px;
+  background: #22242b;
+  color: #FFFFFF;
+  border-radius: 20px 20px 0 0;
+  padding: 20px;
+}
+
+.settings-panel h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  position: relative;
+}
+.swatch.selected { border-color: #FFFFFF; }
+.swatch.none {
+  background: repeating-conic-gradient(#888 0% 25%, #555 0% 50%) 0 0 / 12px 12px;
+}
+
+.custom-color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.custom-color-row input[type="color"] {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.settings-close {
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  border: none;
+  background: #3A3D47;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}

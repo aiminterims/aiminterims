@@ -35,6 +35,15 @@ function loadBg() {
 }
 let currentBg = loadBg();
 
+const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
+function setRing(id, percent) {
+  const ring = document.getElementById(id);
+  if (!ring) return;
+  const clamped = Math.max(0, Math.min(100, percent));
+  ring.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+  ring.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - clamped / 100));
+}
+
 function render() {
   const total = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7; // Monday = 0
@@ -51,6 +60,8 @@ function render() {
 
   document.getElementById("month-percent").textContent = percentMonth + "%";
   document.getElementById("year-percent").textContent = percentYear + "%";
+  setRing("month-ring", percentMonth);
+  setRing("year-ring", percentYear);
   const monthLabel = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1));
   document.getElementById("month-title").textContent = monthLabel;
   document.getElementById("month-picker").value = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
@@ -90,7 +101,10 @@ function render() {
     cell.className = "cell";
     const btn = document.createElement("button");
     btn.className = "day" + (isWeekend ? " weekend" : "") + (isDone ? " done" : "") + (isToday ? " today" : "");
-    btn.textContent = d;
+    const numSpan = document.createElement("span");
+    numSpan.className = "day-num";
+    numSpan.textContent = d;
+    btn.appendChild(numSpan);
     btn.setAttribute(
       "aria-label",
       `День ${d}` + (isWeekend ? ", выходной" : "") + (isToday ? ", сегодня" : "") + (isDone ? ", выполнено" : ", не выполнено")

@@ -1,5 +1,5 @@
 // Minimal offline cache: works without any server or account once installed.
-const CACHE = "sport-tracker-v1";
+const CACHE = "sport-tracker-v2";
 const FILES = ["./", "./index.html", "./app.js", "./styles.css", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {

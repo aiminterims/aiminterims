@@ -842,6 +842,195 @@ function closeTimer() { if (T && T.running) pauseTimer(); try { speechSynthesis.
 document.getElementById("open-timer").addEventListener("click", openTimer);
 document.getElementById("timer-close").addEventListener("click", closeTimer);
 
+// --- muscle map: which muscle groups got work, from day notes and workout types ---
+const MUSCLES = {
+  chest: "Грудь", shoulders: "Плечи", biceps: "Бицепс", triceps: "Трицепс", forearms: "Предплечья",
+  abs: "Пресс", lats: "Широчайшие", traps: "Трапеции", lowerback: "Поясница",
+  glutes: "Ягодицы", quads: "Квадрицепсы", hamstrings: "Задняя поверхность бедра", calves: "Икры",
+};
+// exercise words (stems) → muscle load: 1 = main muscle, less = helpers
+const EX_RULES = [
+  [/жим[а-я]* (стоя|сидя над|над голов|армейск)|армейск[а-я]* жим|жим[а-я]* гантел[а-я]* (стоя|сидя)/, { shoulders: 1, triceps: 0.5 }],
+  [/жим[а-я]* ногами|жим[а-я]* платформ/, { quads: 1, glutes: 0.5 }],
+  [/жим[а-я]*/, { chest: 1, triceps: 0.5, shoulders: 0.4 }],
+  [/отжиман[а-я]*/, { chest: 1, triceps: 0.6, shoulders: 0.4, abs: 0.3 }],
+  [/брусь[а-я]*|брусья/, { triceps: 1, chest: 0.6, shoulders: 0.3 }],
+  [/разводк[а-я]*|бабочк[а-я]*|кроссовер[а-я]*/, { chest: 0.9, shoulders: 0.3 }],
+  [/присед[а-я]*/, { quads: 1, glutes: 0.8, hamstrings: 0.3, lowerback: 0.3 }],
+  [/выпад[а-я]*|болгарск[а-я]*/, { quads: 1, glutes: 0.8, hamstrings: 0.4 }],
+  [/разгибани[а-я]* ног|сгибани[а-я]* ног/, { quads: 0.6, hamstrings: 0.6 }],
+  [/станов[а-я]*( тяг[а-я]*)?|румынск[а-я]*( тяг[а-я]*)?|мертв[а-я]* тяг[а-я]*/, { hamstrings: 1, glutes: 0.8, lowerback: 1, traps: 0.4, forearms: 0.4 }],
+  [/подтягиван[а-я]*|турник[а-я]*/, { lats: 1, biceps: 0.7, forearms: 0.3 }],
+  [/тяг[а-я]*|гребл[а-я]*/, { lats: 1, biceps: 0.5, traps: 0.4 }],
+  [/бицепс[а-я]*|сгибани[а-я]* рук|молот[а-я]*/, { biceps: 1, forearms: 0.3 }],
+  [/трицепс[а-я]*|французск[а-я]*|разгибани[а-я]* рук/, { triceps: 1 }],
+  [/махи? гир[а-я]*|свинг[а-я]*/, { glutes: 0.8, hamstrings: 0.8, lowerback: 0.5, shoulders: 0.3 }],
+  [/мах[а-я]*|дельт[а-я]*|плеч[а-я]*/, { shoulders: 1 }],
+  [/шраг[а-я]*|трапец[а-я]*/, { traps: 1 }],
+  [/гиперэкстенз[а-я]*|поясниц[а-я]*/, { lowerback: 1, glutes: 0.5 }],
+  [/ягодичн[а-я]*|мостик[а-я]*|мост /, { glutes: 1, hamstrings: 0.4 }],
+  [/планк[а-я]*/, { abs: 1, lowerback: 0.3, shoulders: 0.3 }],
+  [/пресс[а-я]*|скручиван[а-я]*|кор /, { abs: 1 }],
+  [/икр[а-я]*|носк[а-я]*/, { calves: 1 }],
+  [/берпи/, { quads: 0.6, chest: 0.5, shoulders: 0.4, abs: 0.4, calves: 0.3 }],
+];
+const TYPE_MUSCLES = {
+  run: { quads: 0.6, hamstrings: 0.5, calves: 0.8, glutes: 0.4 },
+  bike: { quads: 0.9, glutes: 0.4, calves: 0.4, hamstrings: 0.3 },
+  swim: { lats: 0.8, shoulders: 0.7, chest: 0.4, triceps: 0.3, abs: 0.3 },
+  walk: { calves: 0.4, quads: 0.3, glutes: 0.2 },
+  yoga: { abs: 0.4, lowerback: 0.4, hamstrings: 0.4, shoulders: 0.2 },
+};
+const SPORT_MUSCLES = [
+  [/футбол|хокке|баскетбол|волейбол/, { quads: 0.7, hamstrings: 0.6, calves: 0.6, glutes: 0.5 }],
+  [/теннис|сквош|падел|бадминтон/, { shoulders: 0.5, forearms: 0.5, quads: 0.4, calves: 0.4 }],
+  [/бокс|единоборств/, { shoulders: 0.7, triceps: 0.4, abs: 0.4, calves: 0.3 }],
+  [/лыж|сноуборд|коньк/, { quads: 0.8, glutes: 0.6, calves: 0.4, abs: 0.3 }],
+  [/скалодром/, { forearms: 1, lats: 0.8, biceps: 0.6 }],
+];
+function dayMuscles(k) {
+  if (!done[k]) return null;
+  const det = details[k] || {};
+  const text = ` ${(det.note || "").toLowerCase().replace(/ё/g, "е")} `;
+  const load = {};
+  const add = (m) => { for (const id in m) load[id] = Math.max(load[id] || 0, m[id]) + (load[id] ? m[id] * 0.25 : 0); };
+  let rest = text, hit = false;
+  for (const [re, m] of EX_RULES) {
+    const g = new RegExp(re.source, "g");
+    if (g.test(rest)) { add(m); hit = true; rest = rest.replace(new RegExp(re.source, "g"), " "); }
+  }
+  if (!hit && det.type === "other") for (const [re, m] of SPORT_MUSCLES) if (re.test(text)) { add(m); hit = true; break; }
+  if (!hit && TYPE_MUSCLES[det.type]) { add(TYPE_MUSCLES[det.type]); hit = true; }
+  return hit ? load : {};
+}
+let muscleDays = 7, muscleSel = null;
+function muscleStats(days) {
+  const sum = {}, sessions = {}, last = {};
+  let unknown = 0;
+  for (let i = 0; i < 180; i++) {
+    const d = new Date(today); d.setDate(today.getDate() - i);
+    const k = keyOf(d);
+    const m = dayMuscles(k);
+    if (!m) continue;
+    if (i < days && !Object.keys(m).length) unknown++;
+    for (const id in m) {
+      if (!last[id]) last[id] = k;
+      if (i < days) { sum[id] = (sum[id] || 0) + m[id]; sessions[id] = (sessions[id] || 0) + 1; }
+    }
+  }
+  return { sum, sessions, last, unknown };
+}
+const levelOf = (v, days) => { const w = (v || 0) / (days / 7); return w <= 0 ? 0 : w < 1 ? 1 : w < 2.2 ? 2 : 3; };
+
+// Simple anatomical shapes on a 120×240 canvas; left side is mirrored for the right.
+const FRONT = [
+  ["shoulders", "ellipse", { cx: 31, cy: 47, rx: 8, ry: 9 }],
+  ["chest", "path", { d: "M39 46 Q48 40 59 44 L59 61 Q50 68 41 63 Q36 56 39 46 Z" }],
+  ["biceps", "ellipse", { cx: 26, cy: 70, rx: 5.5, ry: 12, transform: "rotate(10 26 70)" }],
+  ["forearms", "ellipse", { cx: 21, cy: 101, rx: 5, ry: 14, transform: "rotate(9 21 101)" }],
+  ["quads", "ellipse", { cx: 50, cy: 153, rx: 9.5, ry: 26 }],
+  ["calves", "ellipse", { cx: 51.5, cy: 200, rx: 5.5, ry: 15 }],
+];
+const FRONT_MID = [0, 1, 2].flatMap((r) => [50.5, 60.5].map((x) => ["abs", "rect", { x, y: 67 + r * 13.5, width: 9, height: 12, rx: 3 }]));
+const BACK = [
+  ["shoulders", "ellipse", { cx: 31, cy: 47, rx: 8, ry: 9 }],
+  ["lats", "path", { d: "M38 52 Q48 48 57 52 L57 94 Q47 96 40 80 Z" }],
+  ["triceps", "ellipse", { cx: 26, cy: 70, rx: 5.5, ry: 12, transform: "rotate(10 26 70)" }],
+  ["forearms", "ellipse", { cx: 21, cy: 101, rx: 5, ry: 14, transform: "rotate(9 21 101)" }],
+  ["glutes", "ellipse", { cx: 50.5, cy: 128, rx: 10, ry: 10 }],
+  ["hamstrings", "ellipse", { cx: 50, cy: 162, rx: 8.5, ry: 22 }],
+  ["calves", "ellipse", { cx: 51.5, cy: 202, rx: 6.5, ry: 15 }],
+];
+const BACK_MID = [
+  ["traps", "path", { d: "M47 34 L60 29 L73 34 L67 50 L53 50 Z" }],
+  ["lowerback", "rect", { x: 52, y: 95, width: 16, height: 20, rx: 4 }],
+];
+function drawBody(svgId, sideParts, midParts, lv) {
+  const svg = document.getElementById(svgId);
+  svg.innerHTML = "";
+  const base = (tag, a, cls = "mbase") => { const n = el(tag, a); n.setAttribute("class", cls); svg.appendChild(n); };
+  base("circle", { cx: 60, cy: 17, r: 11 });
+  base("rect", { x: 55, y: 26, width: 10, height: 10, rx: 2 });
+  base("path", { d: "M33 40 Q60 33 87 40 L84 72 Q82 96 80 113 L83 130 L37 130 L40 113 Q38 96 36 72 Z" });
+  [["M30 46 L24 74 L20 118", 12], ["M90 46 L96 74 L100 118", 12], ["M49 128 L50 182 L51.5 228", 18], ["M71 128 L70 182 L68.5 228", 18]]
+    .forEach(([d, w]) => { const n = el("path", { d, "stroke-width": w }); n.setAttribute("class", "mlimb"); svg.appendChild(n); });
+  const draw = (id, tag, a, mirror) => {
+    const n = el(tag, a);
+    if (mirror) n.setAttribute("transform", `translate(120 0) scale(-1 1) ${a.transform || ""}`);
+    n.setAttribute("class", `mus l${lv[id] || 0}${muscleSel === id ? " sel" : ""}`);
+    n.dataset.m = id;
+    n.setAttribute("aria-label", MUSCLES[id]);
+    svg.appendChild(n);
+  };
+  sideParts.forEach(([id, tag, a]) => { draw(id, tag, a, false); draw(id, tag, a, true); });
+  midParts.forEach(([id, tag, a]) => draw(id, tag, a, false));
+}
+function renderMuscles() {
+  const st = muscleStats(muscleDays);
+  const lv = {};
+  Object.keys(MUSCLES).forEach((id) => { lv[id] = levelOf(st.sum[id], muscleDays); });
+  drawBody("map-front", FRONT, FRONT_MID, lv);
+  drawBody("map-back", BACK, BACK_MID, lv);
+  document.querySelectorAll("#muscle-seg button").forEach((b) => b.classList.toggle("on", Number(b.dataset.days) === muscleDays));
+
+  const info = document.getElementById("muscle-info");
+  if (muscleSel) {
+    const n = st.sessions[muscleSel] || 0, l = st.last[muscleSel];
+    info.textContent = `${MUSCLES[muscleSel]}: ${n ? `${n} ${plural(n, ["тренировка", "тренировки", "тренировок"])} за ${muscleDays} дней` : `не нагружались ${muscleDays} дней`}${l ? `, последний раз ${l === todayKey ? "сегодня" : shortDate(l)}` : ""}`;
+  } else info.textContent = "";
+
+  // neglected groups, readable for people: legs / back / chest / arms / shoulders / core
+  const GROUPS = [["ноги", ["quads", "hamstrings", "glutes", "calves"]], ["спина", ["lats", "traps", "lowerback"]], ["грудь", ["chest"]],
+    ["руки", ["biceps", "triceps", "forearms"]], ["плечи", ["shoulders"]], ["пресс", ["abs"]]];
+  const staleEl = document.getElementById("muscle-stale");
+  const anyData = Object.keys(st.last).length;
+  if (!anyData) {
+    staleEl.textContent = "Пишите упражнения в заметку дня (долгое нажатие на день) или скажите тренеру: «Зал, жим 60, тяга 50, присед 80». Бег, велосипед и плавание учитываются сами.";
+    return;
+  }
+  const stale = GROUPS.map(([name, ids]) => {
+    const lastK = ids.map((id) => st.last[id]).filter(Boolean).sort().pop();
+    const days = lastK ? Math.round((dateFromKey(todayKey) - dateFromKey(lastK)) / MS_DAY) : null;
+    return { name, days };
+  }).filter((g) => g.days === null || g.days >= 7).sort((a, b) => (b.days ?? 999) - (a.days ?? 999));
+  staleEl.innerHTML = "";
+  if (stale.length) {
+    const b = document.createElement("b"); b.textContent = "Давно не нагружались: ";
+    staleEl.append(b, stale.map((g) => g.days === null ? `${g.name} — еще ни разу` : `${g.name} — ${g.days} ${plural(g.days, ["день", "дня", "дней"])}`).join(", "));
+  } else staleEl.textContent = "Все группы мышц получали нагрузку за последнюю неделю.";
+  if (st.unknown) staleEl.append(document.createElement("br"), `${st.unknown} ${plural(st.unknown, ["тренировка", "тренировки", "тренировок"])} без упражнений — добавьте их в заметку, чтобы карта была точнее.`);
+}
+document.getElementById("muscle-seg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  muscleDays = Number(b.dataset.days); renderMuscles();
+});
+["map-front", "map-back"].forEach((id) => document.getElementById(id).addEventListener("click", (e) => {
+  const m = e.target.closest(".mus"); muscleSel = m ? (muscleSel === m.dataset.m ? null : m.dataset.m) : null; renderMuscles();
+}));
+
+// --- dictation into the day note ---
+let dictRec = null;
+document.getElementById("day-dictate").addEventListener("click", () => {
+  const btn = document.getElementById("day-dictate");
+  const SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SRc) { showToast("Диктовка работает в Chrome"); return; }
+  if (dictRec) { try { dictRec.stop(); } catch {} return; }
+  const ta = document.getElementById("day-note");
+  const before = ta.value.trim();
+  dictRec = new SRc();
+  dictRec.lang = "ru-RU"; dictRec.interimResults = true; dictRec.continuous = false;
+  btn.classList.add("on"); btn.querySelector("span").textContent = "Слушаю…";
+  dictRec.onresult = (e) => {
+    let txt = "";
+    for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+    txt = txt.trim();
+    ta.value = (before ? `${before}${/[.,]$/.test(before) ? " " : ", "}` : "") + (before ? txt : txt.charAt(0).toUpperCase() + txt.slice(1));
+  };
+  dictRec.onerror = (e) => { if (e.error === "not-allowed") showToast("Разрешите микрофон для этого сайта"); else if (e.error === "network") showToast("Для диктовки нужен интернет"); };
+  dictRec.onend = () => { dictRec = null; btn.classList.remove("on"); btn.querySelector("span").textContent = "Надиктовать"; };
+  try { dictRec.start(); } catch { dictRec = null; }
+});
+
 // --- digital twin: photo-based projection for 3/6/9/12 months ---
 // The photo is kept in this browser's IndexedDB only; nothing is uploaded.
 function idbOpen() {
@@ -1415,6 +1604,7 @@ function render() {
   renderWeek();
   renderSummary(total);
   renderTypeBreakdown();
+  try { renderMuscles(); } catch {}
   renderWeeksChart();
   renderBody();
   try { renderTwin(); } catch {}

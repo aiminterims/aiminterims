@@ -889,3 +889,40 @@ body { padding-bottom: 96px; }
 .voice-examples { margin-bottom: 4px; }
 .voice-examples .chip { font-size: 12px; font-weight: 500; }
 .mic-fab { z-index: 9; }
+
+/* ---------- muscle map ---------- */
+#muscle-panel .panel-head { align-items: center; }
+.body-maps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 6px; }
+.body-maps figure { margin: 0; text-align: center; }
+.body-maps svg { width: 100%; max-width: 160px; height: auto; display: block; margin: 0 auto; }
+.body-maps figcaption { font-size: 11px; color: var(--ink-faint); margin-top: 2px; }
+.mbase { fill: #1F2430; }
+.mlimb { stroke: #1F2430; stroke-linecap: round; fill: none; }
+.mus { fill: #2B3140; stroke: var(--surface); stroke-width: 0.8; cursor: pointer; transition: fill 0.3s ease; }
+.mus.l1 { fill: rgba(61, 168, 116, 0.38); }
+.mus.l2 { fill: rgba(61, 168, 116, 0.68); }
+.mus.l3 { fill: #3DA874; }
+.mus.sel { stroke: var(--accent); stroke-width: 1.6; }
+.muscle-legend { display: flex; justify-content: center; gap: 12px; font-size: 11px; color: var(--ink-faint); margin-bottom: 8px; }
+.muscle-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.muscle-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; background: #2B3140; }
+.muscle-legend i.l1 { background: rgba(61, 168, 116, 0.38); }
+.muscle-legend i.l2 { background: rgba(61, 168, 116, 0.68); }
+.muscle-legend i.l3 { background: #3DA874; }
+.muscle-info { font-size: 12.5px; color: var(--ink); text-align: center; min-height: 18px; margin-bottom: 6px; }
+.muscle-info:empty { display: none; }
+.muscle-stale { font-size: 12px; line-height: 1.5; color: var(--ink-dim); border-top: 1px solid var(--border); padding-top: 9px; }
+.muscle-stale:empty { display: none; }
+.muscle-stale b { color: var(--ink); font-weight: 600; }
+
+/* dictation in day sheet */
+.note-label { display: flex; align-items: center; justify-content: space-between; }
+.dictate-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: none; border: 1px solid var(--border); border-radius: 14px; padding: 4px 10px;
+  color: var(--accent); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.dictate-btn.on { background: var(--accent); color: #0E1420; border-color: var(--accent); }
+.mbase { fill: #222733; }
+.mlimb { stroke: #222733; }
+.mus { fill: #2F3646; stroke: #1A1E27; stroke-width: 1; }

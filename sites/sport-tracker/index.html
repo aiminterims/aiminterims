@@ -115,6 +115,23 @@
     <div class="type-breakdown" id="type-breakdown"></div>
   </section>
 
+  <section class="panel" id="muscle-panel">
+    <div class="panel-head">
+      <span class="panel-title">Мышцы</span>
+      <div class="seg" id="muscle-seg">
+        <button type="button" data-days="7" class="on">7 дней</button>
+        <button type="button" data-days="30">30 дней</button>
+      </div>
+    </div>
+    <div class="body-maps">
+      <figure><svg id="map-front" viewBox="0 0 120 240" role="img" aria-label="Мышцы спереди"></svg><figcaption>Спереди</figcaption></figure>
+      <figure><svg id="map-back" viewBox="0 0 120 240" role="img" aria-label="Мышцы сзади"></svg><figcaption>Сзади</figcaption></figure>
+    </div>
+    <div class="muscle-legend"><span><i class="l0"></i>нет</span><span><i class="l1"></i>слегка</span><span><i class="l2"></i>средне</span><span><i class="l3"></i>сильно</span></div>
+    <div class="muscle-info" id="muscle-info"></div>
+    <div class="muscle-stale" id="muscle-stale"></div>
+  </section>
+
   <section class="panel">
     <div class="panel-head">
       <span class="panel-title">Тренировки по неделям</span>
@@ -297,8 +314,13 @@
     </button>
     <div class="field-label">Вид</div>
     <div class="chips" id="day-types"></div>
-    <div class="field-label">Заметка</div>
-    <textarea id="day-note" rows="3" maxlength="500" placeholder="Например: 5 км за 28 минут, самочувствие отличное"></textarea>
+    <div class="field-label note-label">Заметка
+      <button type="button" class="dictate-btn" id="day-dictate" aria-label="Надиктовать заметку">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>
+        <span>Надиктовать</span>
+      </button>
+    </div>
+    <textarea id="day-note" rows="3" maxlength="500" placeholder="Например: жим 60 кг, тяга 50, присед 80, пресс"></textarea>
     <button class="settings-close" id="day-save">Готово</button>
   </div>
 </div>

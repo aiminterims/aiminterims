@@ -842,6 +842,248 @@ function closeTimer() { if (T && T.running) pauseTimer(); try { speechSynthesis.
 document.getElementById("open-timer").addEventListener("click", openTimer);
 document.getElementById("timer-close").addEventListener("click", closeTimer);
 
+// --- digital twin: photo-based projection for 3/6/9/12 months ---
+// The photo is kept in this browser's IndexedDB only; nothing is uploaded.
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("sport", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbGet(k) {
+  const db = await idbOpen();
+  return new Promise((res) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); });
+}
+async function idbSet(k, v) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
+}
+async function idbDel(k) {
+  const db = await idbOpen();
+  return new Promise((res) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").delete(k); t.oncomplete = res; t.onerror = res; });
+}
+
+const LS_TWIN = "sport.twin";
+const twinPrefs = Object.assign({ cx: 0.5, cy: 0.55, r: 0.19 }, loadJSON(LS_TWIN, {}));
+const saveTwinPrefs = () => localStorage.setItem(LS_TWIN, JSON.stringify(twinPrefs));
+const HORIZONS = [0, 3, 6, 9, 12];
+let twinBase = null;          // ImageData of the stored photo
+let twinScenario = "pace", twinMonths = 6, twinMarking = false;
+
+// Assumptions (shown to the user in the note under the table):
+// - observed trend per measurement (linear fit, last 120 days), capped to safe weekly rates;
+// - effect fades over time (people plateau): effective weeks = 16·(1 − e^(−t/16)), capped total change;
+// - one extra session ≈ 350 kcal/week ≈ 0.045 kg/week without changing food;
+//   circumferences follow weight change with typical ratios.
+const EXTRA_KG_PER_WEEK = 0.045;
+const CM_PER_KG = { waist: 0.8, hips: 0.6, chest: 0.4, thigh: 0.35, biceps: 0.1 };
+
+function paceNow() {
+  let n = 0;
+  for (let i = 0; i < 56; i++) { const d = new Date(today); d.setDate(today.getDate() - i); if (done[keyOf(d)]) n++; }
+  return n / 8;
+}
+function metricSeries(m) {
+  return body.filter((e) => e[m] != null).sort((a, b) => a.date.localeCompare(b.date));
+}
+function metricTrend(m) {
+  const cutoff = new Date(today); cutoff.setDate(today.getDate() - 120);
+  const pts = metricSeries(m).filter((e) => dateFromKey(e.date) >= cutoff);
+  if (pts.length < 2) return { slope: 0, ok: false };
+  const xs = pts.map((p) => (dateFromKey(p.date) - dateFromKey(pts[0].date)) / (7 * MS_DAY));
+  if (xs[xs.length - 1] < 2) return { slope: 0, ok: false };
+  const ys = pts.map((p) => p[m]);
+  const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
+  let num = 0, den = 0;
+  xs.forEach((x, i) => { num += (x - mx) * (ys[i] - my); den += (x - mx) ** 2; });
+  return { slope: den ? num / den : 0, ok: true };
+}
+function projectMetric(m, months, plus) {
+  const series = metricSeries(m);
+  if (!series.length) return null;
+  const cur = series[series.length - 1][m];
+  if (!months) return cur;
+  const weeks = months * 4.345;
+  const tEff = 16 * (1 - Math.exp(-weeks / 16)); // progress slows down: most of the change comes in the first months
+  let slope = metricTrend(m).slope;
+  const cap = (m === "weight" ? 0.007 : 0.006) * cur;
+  slope = Math.max(-cap, Math.min(cap, slope));
+  let d = slope * tEff;
+  if (plus) {
+    const extraKg = -EXTRA_KG_PER_WEEK * tEff;
+    if (m === "weight") d += extraKg;                     // extraKg is negative: lighter
+    else if (m === "biceps") d -= extraKg * CM_PER_KG.biceps; // arms: slight growth from extra training
+    else d += extraKg * (CM_PER_KG[m] || 0);              // waist, hips, chest, thigh: slimmer
+  }
+  const maxShare = m === "weight" ? 0.12 : m === "biceps" ? 0.08 : 0.1; // never project more than this total change
+  d = Math.max(-maxShare * cur, Math.min(maxShare * cur, d));
+  return Math.round((cur + d) * 10) / 10;
+}
+function waistFactor(months, plus) {
+  const w0 = projectMetric("waist", 0), w1 = projectMetric("waist", months, plus);
+  if (w0 && w1) return w1 / w0;
+  const k0 = projectMetric("weight", 0), k1 = projectMetric("weight", months, plus);
+  if (k0 && k1) return (90 + (k1 - k0) * CM_PER_KG.waist) / 90;
+  return 1;
+}
+
+function warpTwin(factor) {
+  const cv = document.getElementById("twin-canvas");
+  const W = twinBase.width, H = twinBase.height;
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  if (Math.abs(factor - 1) < 0.002) { ctx.putImageData(twinBase, 0, 0); return; }
+  const src = twinBase.data, out = ctx.createImageData(W, H), dst = out.data;
+  const cx = twinPrefs.cx * W, cy = twinPrefs.cy * H, R = twinPrefs.r * W, sig = 0.15 * H;
+  for (let y = 0; y < H; y++) {
+    const g = Math.exp(-(((y - cy) / sig) ** 2));
+    const row = y * W * 4;
+    if (g < 0.01) { dst.set(src.subarray(row, row + W * 4), row); continue; }
+    for (let x = 0; x < W; x++) {
+      const dx = x - cx;
+      const h = Math.exp(-((dx / (R * 1.7)) ** 4));
+      const se = 1 + (factor - 1) * g * h;
+      let sx = cx + dx / se;
+      if (sx < 0) sx = 0; else if (sx > W - 1.001) sx = W - 1.001;
+      const x0 = sx | 0, t = sx - x0, i0 = row + x0 * 4, i1 = i0 + 4, o = row + x * 4;
+      dst[o] = src[i0] + (src[i1] - src[i0]) * t;
+      dst[o + 1] = src[i0 + 1] + (src[i1 + 1] - src[i0 + 1]) * t;
+      dst[o + 2] = src[i0 + 2] + (src[i1 + 2] - src[i0 + 2]) * t;
+      dst[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+}
+
+function placeGuide() {
+  const g = document.getElementById("twin-guide"), cv = document.getElementById("twin-canvas"), st = document.getElementById("twin-stage");
+  if (!twinMarking) { g.hidden = true; return; }
+  const cr = cv.getBoundingClientRect(), sr = st.getBoundingClientRect();
+  const left = cr.left - sr.left + (twinPrefs.cx - twinPrefs.r) * cr.width;
+  g.style.left = `${left}px`;
+  g.style.width = `${twinPrefs.r * 2 * cr.width}px`;
+  g.style.top = `${cr.top - sr.top + twinPrefs.cy * cr.height}px`;
+  g.hidden = false;
+}
+
+function renderTwin() {
+  const has = !!twinBase;
+  document.getElementById("twin-empty").hidden = has;
+  document.getElementById("twin-body").hidden = !has;
+  document.getElementById("twin-photo-btn").hidden = !has;
+  if (!has) return;
+  const plus = twinScenario === "plus";
+  document.querySelectorAll("#twin-scn button").forEach((b) => b.classList.toggle("on", b.dataset.s === twinScenario));
+  const hz = document.getElementById("twin-horizons");
+  hz.innerHTML = "";
+  HORIZONS.forEach((m) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (m === twinMonths ? " on" : "");
+    b.textContent = m ? `${m} мес` : "Сейчас";
+    b.addEventListener("click", () => { twinMonths = m; renderTwin(); });
+    hz.appendChild(b);
+  });
+  const hasData = METRICS.some((m) => projectMetric(m.id, 0) != null);
+  warpTwin(twinMarking || !hasData ? 1 : waistFactor(twinMonths, plus));
+  const pace = paceNow();
+  const paceTxt = fmt1(Math.round(pace * 10) / 10);
+  const plusTxt = fmt1(Math.round((pace + 1) * 10) / 10);
+  document.getElementById("twin-badge").textContent = twinMarking ? "Разметка талии"
+    : twinMonths ? `Через ${twinMonths} мес · ${plus ? `${plusTxt} трен./нед` : `${paceTxt} трен./нед`}` : "Сейчас";
+
+  const tbl = document.getElementById("twin-table");
+  tbl.innerHTML = "";
+  const cell = (cls, text, sub, good) => {
+    const d = document.createElement("div"); d.className = cls; d.textContent = text;
+    if (sub) { const s = document.createElement("span"); s.className = "d" + (good ? " good" : ""); s.textContent = sub; d.appendChild(s); }
+    tbl.appendChild(d);
+  };
+  const h = twinMonths || 6;
+  cell("h n", ""); cell("h", "Сейчас"); cell("h", `${h} мес, темп`); cell("h", `${h} мес, +1`);
+  let rows = 0;
+  METRICS.forEach((m) => {
+    const c = projectMetric(m.id, 0);
+    if (c == null) return;
+    rows++;
+    const a = projectMetric(m.id, h, false), b = projectMetric(m.id, h, true);
+    const dl = (v) => { const d = Math.round((v - c) * 10) / 10; return d ? `${d > 0 ? "+" : "−"}${fmt1(Math.abs(d))}` : "без изм."; };
+    const better = (v) => (m.id === "biceps" || m.id === "chest" ? v > c : v < c);
+    cell("n", `${m.name}, ${m.unit}`);
+    cell("v", fmt1(c));
+    cell("v" + (!plus && twinMonths ? " sel" : ""), fmt1(a), dl(a), better(a));
+    cell("v" + (plus && twinMonths ? " sel" : ""), fmt1(b), dl(b), better(b));
+  });
+  cell("n", "Тренировок в неделю"); cell("v", paceTxt); cell("v", paceTxt); cell("v", plusTxt);
+  if (!rows) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "Запишите вес или талию в «Замерах», чтобы построить прогноз"; tbl.prepend(e); }
+
+  const anyTrend = METRICS.some((m) => metricTrend(m.id).ok);
+  document.getElementById("twin-note").textContent =
+    `Оценка по вашим замерам за последние 4 месяца и среднему темпу ${paceTxt} трен./нед. ` +
+    `Дополнительная тренировка — около 350 ккал в неделю без изменения питания. Со временем изменения замедляются, это учтено. ` +
+    (anyTrend ? "" : "Замеров пока мало: записывайте вес и талию раз в неделю, и прогноз станет точнее. ") +
+    "Фигура на фото изменена схематично по прогнозу талии; это не медицинский прогноз.";
+  document.getElementById("twin-mark").textContent = twinMarking ? "Готово" : "Указать талию на фото";
+  document.getElementById("twin-stage").classList.toggle("marking", twinMarking);
+  document.getElementById("twin-adjust").hidden = !twinMarking;
+  document.getElementById("twin-width").value = twinPrefs.r;
+  requestAnimationFrame(placeGuide);
+}
+
+async function loadTwinPhoto(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const scale = Math.min(1, 900 / img.naturalHeight, 700 / img.naturalWidth);
+    const W = Math.round(img.naturalWidth * scale), H = Math.round(img.naturalHeight * scale);
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H);
+    twinBase = x.getImageData(0, 0, W, H);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+document.getElementById("twin-upload").addEventListener("click", () => document.getElementById("twin-file").click());
+document.getElementById("twin-photo-btn").addEventListener("click", () => document.getElementById("twin-file").click());
+document.getElementById("twin-file").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const c = await loadTwinPhoto(f);
+    const small = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
+    await idbSet("twinPhoto", small);
+    Object.assign(twinPrefs, { cx: 0.5, cy: 0.55, r: 0.19 }); saveTwinPrefs();
+    twinMarking = true; twinMonths = 6;
+    renderTwin();
+    showToast("Фото сохранено на телефоне. Отметьте талию касанием");
+  } catch { showToast("Не получилось открыть фото"); }
+});
+document.getElementById("twin-canvas").addEventListener("click", (e) => {
+  if (!twinMarking) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  twinPrefs.cx = Math.min(0.95, Math.max(0.05, (e.clientX - r.left) / r.width));
+  twinPrefs.cy = Math.min(0.95, Math.max(0.05, (e.clientY - r.top) / r.height));
+  saveTwinPrefs(); placeGuide();
+});
+document.getElementById("twin-width").addEventListener("input", (e) => { twinPrefs.r = Number(e.target.value); saveTwinPrefs(); placeGuide(); });
+document.getElementById("twin-mark").addEventListener("click", () => { twinMarking = !twinMarking; renderTwin(); });
+document.getElementById("twin-scn").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  twinScenario = b.dataset.s; if (!twinMonths) twinMonths = 6; renderTwin();
+});
+document.getElementById("twin-remove").addEventListener("click", async () => {
+  if (!confirm("Удалить фото двойника с этого телефона?")) return;
+  await idbDel("twinPhoto"); twinBase = null; twinMarking = false; renderTwin();
+  showToast("Фото удалено");
+});
+window.addEventListener("resize", () => requestAnimationFrame(placeGuide));
+(async () => {
+  try { const b = await idbGet("twinPhoto"); if (b) await loadTwinPhoto(b); } catch {}
+  renderTwin();
+})();
+
 // --- background setting ---
 function applyBg(value) { document.body.style.background = value || ""; }
 let currentBg = localStorage.getItem(LS_BG) || "";
@@ -1174,6 +1416,7 @@ function render() {
   renderTypeBreakdown();
   renderWeeksChart();
   renderBody();
+  try { renderTwin(); } catch {}
   renderHeatmap();
   renderBadges();
 }

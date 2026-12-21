@@ -137,6 +137,41 @@
     <div class="body-list" id="body-list"></div>
   </section>
 
+  <section class="panel" id="twin-panel">
+    <div class="panel-head">
+      <span class="panel-title">Цифровой двойник</span>
+      <button type="button" class="link-btn" id="twin-photo-btn" hidden>Сменить фото</button>
+    </div>
+    <input type="file" id="twin-file" accept="image/*" hidden />
+    <div id="twin-empty">
+      <p class="twin-intro">Загрузите фото в полный рост, анфас, на однотонном фоне. Приложение покажет, как может измениться фигура через 3, 6, 9 и 12 месяцев при текущем темпе и при одной тренировке в неделю сверху.</p>
+      <button type="button" class="settings-close" id="twin-upload">Загрузить фото</button>
+      <p class="hint twin-privacy">Фото хранится только на этом телефоне и никуда не отправляется</p>
+    </div>
+    <div id="twin-body" hidden>
+      <div class="seg twin-scn" id="twin-scn">
+        <button type="button" data-s="pace" class="on">Текущий темп</button>
+        <button type="button" data-s="plus">+1 тренировка в неделю</button>
+      </div>
+      <div class="twin-stage" id="twin-stage">
+        <canvas id="twin-canvas"></canvas>
+        <div class="twin-badge" id="twin-badge">Сейчас</div>
+        <div class="twin-guide" id="twin-guide" hidden></div>
+      </div>
+      <div class="twin-adjust" id="twin-adjust" hidden>
+        <p class="hint">Коснитесь фото в месте талии, затем подберите ширину корпуса</p>
+        <label class="range-row">Ширина корпуса<input type="range" id="twin-width" min="0.08" max="0.40" step="0.01" /></label>
+      </div>
+      <div class="chips center twin-horizons" id="twin-horizons"></div>
+      <div class="twin-table" id="twin-table"></div>
+      <p class="hint" id="twin-note"></p>
+      <div class="twin-actions">
+        <button type="button" class="ghost-btn" id="twin-mark">Указать талию на фото</button>
+        <button type="button" class="ghost-btn" id="twin-remove">Удалить фото</button>
+      </div>
+    </div>
+  </section>
+
   <section class="panel">
     <div class="panel-head">
       <span class="panel-title" id="heat-title">Год</span>

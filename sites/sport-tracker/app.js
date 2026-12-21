@@ -170,6 +170,7 @@ function renderTypeBreakdown() {
 }
 
 // --- charts (plain SVG) ---
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const SVG_NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs, text) {
   const n = document.createElementNS(SVG_NS, tag);
@@ -191,23 +192,23 @@ function renderWeeksChart() {
   const scale = (v) => (H - padB) - (v / max) * (H - padB - padT);
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Тренировки за последние 12 недель: ${weeks.map((w) => w.n).join(", ")}` });
   const slot = W / weeks.length, bw = slot * 0.56;
-  svg.appendChild(el("line", { x1: 0, x2: W, y1: H - padB, y2: H - padB, stroke: "#2B3140", "stroke-width": 1 }));
+  svg.appendChild(el("line", { x1: 0, x2: W, y1: H - padB, y2: H - padB, stroke: cssVar("--border"), "stroke-width": 1 }));
   const gy = scale(weeklyGoal);
-  svg.appendChild(el("line", { x1: 0, x2: W, y1: gy, y2: gy, stroke: "#5B8DEF", "stroke-width": 1, "stroke-dasharray": "3 3", opacity: 0.7 }));
-  svg.appendChild(el("text", { x: W, y: gy - 3, "text-anchor": "end", fill: "#5B8DEF" }, `цель ${weeklyGoal}`));
+  svg.appendChild(el("line", { x1: 0, x2: W, y1: gy, y2: gy, stroke: cssVar("--accent"), "stroke-width": 1, "stroke-dasharray": "3 3", opacity: 0.7 }));
+  svg.appendChild(el("text", { x: W, y: gy - 3, "text-anchor": "end", fill: cssVar("--accent") }, `цель ${weeklyGoal}`));
   weeks.forEach((w, i) => {
     const x = i * slot + (slot - bw) / 2;
     const y = scale(w.n);
     const isNow = i === weeks.length - 1;
     if (w.n > 0) {
-      svg.appendChild(el("rect", { x, y, width: bw, height: (H - padB) - y, rx: 3, fill: w.n >= weeklyGoal ? "#3DA874" : "#3A6F58", opacity: isNow ? 1 : 0.9 }));
-      svg.appendChild(el("text", { x: x + bw / 2, y: y - 3, "text-anchor": "middle", fill: "#ECEEF2" }, w.n));
+      svg.appendChild(el("rect", { x, y, width: bw, height: (H - padB) - y, rx: 3, fill: w.n >= weeklyGoal ? cssVar("--done") : cssVar("--done-soft"), opacity: isNow ? 1 : 0.9 }));
+      svg.appendChild(el("text", { x: x + bw / 2, y: y - 3, "text-anchor": "middle", fill: cssVar("--ink") }, w.n));
     } else {
-      svg.appendChild(el("rect", { x, y: H - padB - 2, width: bw, height: 2, rx: 1, fill: "#2B3140" }));
+      svg.appendChild(el("rect", { x, y: H - padB - 2, width: bw, height: 2, rx: 1, fill: cssVar("--border") }));
     }
     if (i % 3 === 2 || isNow) {
       const label = isNow ? "эта" : `${w.m.getDate()}.${String(w.m.getMonth() + 1).padStart(2, "0")}`;
-      svg.appendChild(el("text", { x: x + bw / 2, y: H - 3, "text-anchor": "middle", fill: isNow ? "#5B8DEF" : undefined }, label));
+      svg.appendChild(el("text", { x: x + bw / 2, y: H - 3, "text-anchor": "middle", fill: isNow ? cssVar("--accent") : undefined }, label));
     }
   });
   const box = document.getElementById("weeks-chart");
@@ -284,16 +285,16 @@ function renderBody() {
     const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `График: ${pts.map((p) => fmt1(p[bodyMetric])).join(", ")} ${UNIT[bodyMetric]}` });
     [hi - pad, lo + pad].forEach((v) => {
-      svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: Y(v), y2: Y(v), stroke: "#2B3140", "stroke-width": 1 }));
+      svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: Y(v), y2: Y(v), stroke: cssVar("--border"), "stroke-width": 1 }));
       svg.appendChild(el("text", { x: padL - 5, y: Y(v) + 3, "text-anchor": "end" }, fmt1(v)));
     });
     const d = pts.map((p, i) => `${i ? "L" : "M"}${X(dateFromKey(p.date).getTime()).toFixed(1)},${Y(p[bodyMetric]).toFixed(1)}`).join(" ");
     const area = `${d} L${X(t1).toFixed(1)},${H - padB} L${X(t0).toFixed(1)},${H - padB} Z`;
-    svg.appendChild(el("path", { d: area, fill: "#5B8DEF", opacity: 0.1 }));
-    svg.appendChild(el("path", { d, fill: "none", stroke: "#5B8DEF", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    svg.appendChild(el("path", { d: area, fill: cssVar("--accent"), opacity: 0.1 }));
+    svg.appendChild(el("path", { d, fill: "none", stroke: cssVar("--accent"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
     pts.forEach((p, i) => {
       const last = i === pts.length - 1;
-      svg.appendChild(el("circle", { cx: X(dateFromKey(p.date).getTime()), cy: Y(p[bodyMetric]), r: last ? 4 : 2.5, fill: last ? "#ECEEF2" : "#5B8DEF" }));
+      svg.appendChild(el("circle", { cx: X(dateFromKey(p.date).getTime()), cy: Y(p[bodyMetric]), r: last ? 4 : 2.5, fill: last ? cssVar("--ink") : cssVar("--accent") }));
     });
     svg.appendChild(el("text", { x: padL, y: H - 3, "text-anchor": "start" }, shortDate(pts[0].date)));
     svg.appendChild(el("text", { x: W - padR, y: H - 3, "text-anchor": "end" }, shortDate(pts[pts.length - 1].date)));
@@ -512,9 +513,256 @@ document.getElementById("open-share").addEventListener("click", async () => {
   }
 });
 
+// --- workout timer: intervals, rest, stopwatch ---
+// Time is computed from timestamps (not by counting ticks), so it stays exact
+// even if the browser slows the page down.
+const LS_TIMER = "sport.timer";
+const tcfg = Object.assign({ work: 20, rest: 10, rounds: 8, restDur: 60, sound: true }, loadJSON(LS_TIMER, {}));
+const saveTcfg = () => localStorage.setItem(LS_TIMER, JSON.stringify(tcfg));
+const INTERVAL_PRESETS = [
+  { name: "Табата 20/10 × 8", work: 20, rest: 10, rounds: 8 },
+  { name: "30/30 × 10", work: 30, rest: 30, rounds: 10 },
+  { name: "40/20 × 8", work: 40, rest: 20, rounds: 8 },
+  { name: "45/15 × 12", work: 45, rest: 15, rounds: 12 },
+];
+const REST_PRESETS = [30, 45, 60, 90, 120, 180];
+const DIAL_C = 2 * Math.PI * 46;
+const ts = document.getElementById("timer-screen");
+let tMode = "interval";
+let T = null; // running/paused session state
+let tTick = null, wakeLock = null, audioCtx = null;
+let swLaps = [];
+
+const fmtSec = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const fmtDur = (s) => (s >= 60 ? (s % 60 ? `${Math.floor(s / 60)} мин ${s % 60} с` : `${s / 60} мин`) : `${s} с`);
+
+function beep(freq = 880, ms = 140, vol = 0.25) {
+  if (!tcfg.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = freq; o.type = "sine";
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + ms / 1000);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + ms / 1000 + 0.02);
+  } catch {}
+}
+const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+async function keepAwake(on) {
+  try {
+    if (on && "wakeLock" in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && T && T.running) keepAwake(true); });
+
+function buildPhases() {
+  if (tMode === "rest") return [{ kind: "rest", label: "Отдых", dur: tcfg.restDur }];
+  const ph = [{ kind: "prep", label: "Приготовьтесь", dur: 5 }];
+  for (let r = 1; r <= tcfg.rounds; r++) {
+    ph.push({ kind: "work", label: "Работа", dur: tcfg.work, round: r });
+    if (r < tcfg.rounds && tcfg.rest > 0) ph.push({ kind: "rest", label: "Отдых", dur: tcfg.rest, round: r });
+  }
+  return ph;
+}
+
+function renderTimerConfig() {
+  document.getElementById("cfg-work").textContent = `${tcfg.work} с`;
+  document.getElementById("cfg-rest").textContent = `${tcfg.rest} с`;
+  document.getElementById("cfg-rounds").textContent = tcfg.rounds;
+  const ip = document.getElementById("interval-presets");
+  ip.innerHTML = "";
+  INTERVAL_PRESETS.forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const on = p.work === tcfg.work && p.rest === tcfg.rest && p.rounds === tcfg.rounds;
+    b.className = "chip" + (on ? " on" : "");
+    b.textContent = p.name;
+    b.addEventListener("click", () => { Object.assign(tcfg, { work: p.work, rest: p.rest, rounds: p.rounds }); saveTcfg(); resetTimer(); });
+    ip.appendChild(b);
+  });
+  const rp = document.getElementById("rest-presets");
+  rp.innerHTML = "";
+  REST_PRESETS.forEach((sec) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (tcfg.restDur === sec ? " on" : "");
+    b.textContent = fmtDur(sec);
+    b.addEventListener("click", () => { tcfg.restDur = sec; saveTcfg(); resetTimer(); });
+    rp.appendChild(b);
+  });
+  document.querySelectorAll("#timer-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.mode === tMode));
+  document.getElementById("cfg-interval").hidden = tMode !== "interval";
+  document.getElementById("cfg-rest-mode").hidden = tMode !== "rest";
+  document.getElementById("cfg-stopwatch").hidden = tMode !== "stopwatch";
+  const snd = document.getElementById("timer-sound");
+  snd.setAttribute("aria-pressed", String(tcfg.sound));
+  snd.setAttribute("aria-label", tcfg.sound ? "Звук включён" : "Звук выключен");
+}
+document.querySelectorAll(".timer-config .stepper[data-cfg]").forEach((b) => {
+  b.addEventListener("click", () => {
+    const k = b.dataset.cfg, d = Number(b.dataset.d);
+    const lim = { work: [5, 600], rest: [0, 600], rounds: [1, 50] }[k];
+    tcfg[k] = Math.min(lim[1], Math.max(lim[0], tcfg[k] + d));
+    saveTcfg(); resetTimer();
+  });
+});
+
+function setDial(frac) {
+  const f = Math.max(0, Math.min(1, frac));
+  const v = document.getElementById("dial-value");
+  v.style.strokeDashoffset = String(DIAL_C * (1 - f));
+  v.style.opacity = f > 0.002 ? "1" : "0";
+}
+
+function drawTimer() {
+  const main = document.getElementById("timer-main"), sec = document.getElementById("timer-secondary");
+  const running = !!(T && T.running);
+  ts.classList.toggle("running", running);
+  main.textContent = running ? "Пауза" : T && !T.finished && T.started ? "Продолжить" : "Старт";
+  if (tMode === "stopwatch") {
+    sec.textContent = running ? "Круг" : "Сброс";
+    const elapsed = T ? (T.running ? Date.now() - T.t0 : T.acc) / 1000 : 0;
+    ts.dataset.kind = "work";
+    document.getElementById("dial-phase").textContent = running ? "Идёт" : T && T.started ? "Пауза" : "Секундомер";
+    const tenths = Math.floor((elapsed * 10) % 10);
+    document.getElementById("dial-time").innerHTML = `${fmtSec(elapsed)}<small>.${tenths}</small>`;
+    document.getElementById("dial-sub").textContent = swLaps.length ? `кругов: ${swLaps.length}` : "";
+    document.getElementById("dial-next").textContent = "";
+    setDial((elapsed % 60) / 60);
+    return;
+  }
+  sec.textContent = "Сброс";
+  const phases = T ? T.phases : buildPhases();
+  if (T && T.finished) {
+    ts.dataset.kind = "work";
+    document.getElementById("dial-phase").textContent = "Готово";
+    document.getElementById("dial-time").textContent = "0:00";
+    document.getElementById("dial-sub").textContent = tMode === "interval" ? `${tcfg.rounds} ${plural(tcfg.rounds, ["раунд", "раунда", "раундов"])} позади` : "";
+    document.getElementById("dial-next").textContent = "";
+    setDial(1);
+    return;
+  }
+  const i = T ? T.i : 0;
+  const p = phases[i];
+  const idleShow = phases.find((x) => x.kind !== "prep") || p;
+  const left = T ? Math.max(0, (T.running ? T.end - Date.now() : T.left) / 1000) : idleShow.dur;
+  ts.dataset.kind = T && T.started ? p.kind : "";
+  document.getElementById("dial-phase").textContent = T && T.started ? p.label : tMode === "rest" ? "Отдых" : "Готов";
+  document.getElementById("dial-time").textContent = fmtSec(Math.ceil(left - 1e-6));
+  let sub = "";
+  if (tMode === "interval") {
+    const total = phases.slice(i).reduce((s, x) => s + x.dur, 0) - (p.dur - left);
+    sub = p.round ? `Раунд ${p.round} из ${tcfg.rounds} · всего ${fmtSec(Math.ceil(total))}` : `всего ${fmtSec(Math.ceil(total))}`;
+  }
+  document.getElementById("dial-sub").textContent = sub;
+  const nx = phases[i + 1];
+  document.getElementById("dial-next").textContent = T && T.started && nx ? `Далее: ${nx.label.toLowerCase()} ${fmtDur(nx.dur)}` : "";
+  setDial(T && T.started ? (p.dur - left) / p.dur : 0);
+}
+
+function tickTimer() {
+  if (!T || !T.running) return;
+  if (tMode !== "stopwatch") {
+    let now = Date.now();
+    while (T.running && now >= T.end) {
+      const over = now - T.end;
+      T.i++;
+      if (T.i >= T.phases.length) { finishTimer(); return; }
+      const p = T.phases[T.i];
+      T.end = now - over + p.dur * 1000;
+      T.lastBeep = null;
+      if (p.kind === "work") { beep(1175, 380, 0.3); buzz(300); } else { beep(660, 380, 0.3); buzz([120, 80, 120]); }
+    }
+    const leftS = Math.ceil((T.end - now) / 1000);
+    if (leftS <= 3 && leftS >= 1 && T.lastBeep !== leftS) { T.lastBeep = leftS; beep(880, 110, 0.2); }
+  }
+  drawTimer();
+}
+function finishTimer() {
+  T.running = false; T.finished = true;
+  clearInterval(tTick); tTick = null;
+  keepAwake(false);
+  beep(988, 200, 0.3); setTimeout(() => beep(1319, 420, 0.3), 230);
+  buzz([200, 100, 200, 100, 400]);
+  document.getElementById("timer-mark").hidden = !!done[todayKey];
+  drawTimer();
+}
+function startTimer() {
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  if (tcfg.sound && !audioCtx) beep(440, 1, 0.0001); // unlock audio on this tap
+  if (tMode === "stopwatch") {
+    if (!T) T = { acc: 0, started: true };
+    T.t0 = Date.now() - T.acc; T.running = true;
+  } else {
+    if (!T || T.finished) {
+      const phases = buildPhases();
+      T = { phases, i: 0, started: true, left: phases[0].dur * 1000 };
+      if (phases[0].kind !== "prep") beep(1175, 300, 0.3);
+    }
+    T.end = Date.now() + T.left; T.running = true;
+  }
+  document.getElementById("timer-mark").hidden = true;
+  keepAwake(true);
+  clearInterval(tTick); tTick = setInterval(tickTimer, 100);
+  drawTimer();
+}
+function pauseTimer() {
+  if (!T) return;
+  if (tMode === "stopwatch") T.acc = Date.now() - T.t0; else T.left = Math.max(0, T.end - Date.now());
+  T.running = false;
+  clearInterval(tTick); tTick = null;
+  keepAwake(false);
+  drawTimer();
+}
+function resetTimer() {
+  clearInterval(tTick); tTick = null;
+  T = null; swLaps = [];
+  document.getElementById("laps").innerHTML = "";
+  document.getElementById("timer-mark").hidden = true;
+  keepAwake(false);
+  renderTimerConfig();
+  drawTimer();
+}
+function addLap() {
+  const total = (Date.now() - T.t0) / 1000;
+  const prev = swLaps.length ? swLaps[swLaps.length - 1] : 0;
+  swLaps.push(total);
+  const row = document.createElement("div");
+  row.className = "lap";
+  const a = document.createElement("span"); a.textContent = `Круг ${swLaps.length}`;
+  const b = document.createElement("b"); b.textContent = `${fmtSec(total - prev)}.${Math.floor(((total - prev) * 10) % 10)}`;
+  row.append(a, b);
+  document.getElementById("laps").prepend(row);
+  beep(880, 80, 0.15);
+}
+document.getElementById("timer-main").addEventListener("click", () => { if (T && T.running) pauseTimer(); else startTimer(); });
+document.getElementById("timer-secondary").addEventListener("click", () => {
+  if (tMode === "stopwatch" && T && T.running) addLap(); else resetTimer();
+});
+document.getElementById("timer-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || b.dataset.mode === tMode) return;
+  tMode = b.dataset.mode;
+  resetTimer();
+});
+document.getElementById("timer-sound").addEventListener("click", () => { tcfg.sound = !tcfg.sound; saveTcfg(); renderTimerConfig(); });
+document.getElementById("timer-mark").addEventListener("click", () => {
+  document.getElementById("timer-mark").hidden = true;
+  setDay(todayKey, true);
+});
+function openTimer() { hideToast(); ts.hidden = false; renderTimerConfig(); drawTimer(); }
+function closeTimer() { if (T && T.running) pauseTimer(); ts.hidden = true; keepAwake(false); }
+document.getElementById("open-timer").addEventListener("click", openTimer);
+document.getElementById("timer-close").addEventListener("click", closeTimer);
+
 // --- background setting ---
 function applyBg(value) { document.body.style.background = value || ""; }
 let currentBg = localStorage.getItem(LS_BG) || "";
+if (currentBg === "#10131A") { currentBg = ""; localStorage.removeItem(LS_BG); } // old default → follow the phone theme
 applyBg(currentBg);
 
 // --- streaks ---
@@ -909,9 +1157,14 @@ document.getElementById("bg-custom").addEventListener("input", (e) => {
 });
 
 render();
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render()); } catch {}
 
 // --- "Отметить сегодня" shortcut from the home-screen icon (long press) ---
 const params = new URLSearchParams(location.search);
+if (params.get("open") === "timer") {
+  history.replaceState(null, "", location.pathname);
+  openTimer();
+}
 if (params.get("mark") === "today") {
   history.replaceState(null, "", location.pathname);
   if (done[todayKey]) showToast("Сегодня уже отмечено");
@@ -929,8 +1182,9 @@ if ("serviceWorker" in navigator) {
       });
     }).catch(() => {});
     let reloaded = false;
+    const hadController = !!navigator.serviceWorker.controller; // false on the very first install: no reload then
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloaded) return;
+      if (reloaded || !hadController) return;
       reloaded = true;
       window.location.reload();
     });

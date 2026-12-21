@@ -12,9 +12,44 @@
   --accent-2: #45B8A6;     /* year ring, secondary */
   --done: #3DA874;         /* completed day — calm, desaturated green */
   --done-ink: #0E1510;
+  --done-soft: #3A6F58;
+  --accent-ink: #0E1420;
+  --accent-wash: rgba(91, 141, 239, 0.14);
+  --done-wash: rgba(61, 168, 116, 0.14);
+  --error: #E58A7A;
+  --sheet-shade: rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
 
   --radius-lg: 20px;
   --radius-md: 14px;
+}
+
+/* Light theme — follows the phone's setting automatically */
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #F3F4F7;
+    --surface: #FFFFFF;
+    --surface-2: #EDEFF3;
+    --border: #DEE2E8;
+    --ink: #171A21;
+    --ink-dim: #5C6474;
+    --ink-faint: #8D95A3;
+    --accent: #3A6BD4;
+    --accent-2: #23907F;
+    --done: #2E9463;
+    --done-ink: #FFFFFF;
+    --done-soft: #A9D8BF;
+    --accent-ink: #FFFFFF;
+    --accent-wash: rgba(58, 107, 212, 0.10);
+    --done-wash: rgba(46, 148, 99, 0.10);
+    --error: #C2412D;
+    --sheet-shade: rgba(20, 24, 32, 0.35);
+    color-scheme: light;
+  }
+  .stat-tile, .streak-row, .panel, .goal-row, .day, .icon-btn, .month-nav > button:not(.today-btn) {
+    box-shadow: 0 1px 2px rgba(20, 24, 32, 0.04);
+  }
+  .day.today { box-shadow: 0 0 0 2px var(--accent); }
 }
 
 * { box-sizing: border-box; }
@@ -378,7 +413,7 @@ body {
 .settings-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--sheet-shade);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -389,7 +424,7 @@ body {
 .settings-panel {
   width: 100%;
   max-width: 400px;
-  background: #1A1E27;
+  background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--border);
   border-bottom: none;
@@ -445,7 +480,7 @@ body {
   border-radius: 14px;
   border: none;
   background: var(--accent);
-  color: #0E1420;
+  color: var(--accent-ink);
   font-family: inherit;
   font-weight: 700;
   font-size: 14px;
@@ -534,7 +569,7 @@ body {
   border: 1px dashed var(--border);
 }
 .badge.got .badge-mark {
-  background: rgba(61, 168, 116, 0.14);
+  background: var(--done-wash);
   color: var(--done);
   border: 1.5px solid var(--done);
 }
@@ -556,7 +591,7 @@ body {
   border-radius: 14px;
   background: #2A303C;
   border: 1px solid #3A4152;
-  color: var(--ink);
+  color: #ECEEF2;
   font-size: 13px;
   font-weight: 500;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -606,7 +641,7 @@ body { padding: 14px 14px 40px; }
 /* ---------- reminder banner ---------- */
 .banner {
   display: flex; align-items: center; gap: 10px;
-  background: rgba(91, 141, 239, 0.12);
+  background: var(--accent-wash);
   border: 1px solid rgba(91, 141, 239, 0.35);
   border-radius: var(--radius-md);
   padding: 9px 12px; margin-bottom: 10px;
@@ -645,12 +680,11 @@ body { padding: 14px 14px 40px; }
   display: inline-flex; align-items: center; gap: 6px;
 }
 .chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.chip.on { color: var(--ink); border-color: var(--accent); background: rgba(91, 141, 239, 0.14); }
+.chip.on { color: var(--ink); border-color: var(--accent); background: var(--accent-wash); }
 .settings-panel textarea, .form-grid input, .form-grid select {
   width: 100%; box-sizing: border-box;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
   color: var(--ink); font-family: inherit; font-size: 14px; padding: 10px 11px;
-  color-scheme: dark;
 }
 .settings-panel textarea { resize: none; margin-bottom: 18px; line-height: 1.4; }
 .settings-panel textarea:focus, .form-grid input:focus, .form-grid select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -704,7 +738,7 @@ body { padding: 14px 14px 40px; }
 .form-grid label:first-child { grid-column: 1 / -1; }
 .form-grid.two label:first-child { grid-column: auto; }
 .form-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-dim); }
-.form-error { color: #E58A7A; font-size: 12.5px; margin: -6px 0 12px; }
+.form-error { color: var(--error); font-size: 12.5px; margin: -6px 0 12px; }
 .form-error[hidden] { display: none; }
 .ghost-btn {
   width: 100%; margin-top: 8px; padding: 12px; border-radius: 14px; box-sizing: border-box;
@@ -728,3 +762,58 @@ body { padding: 14px 14px 40px; }
   max-width: none; overflow: visible; width: 100%; box-sizing: border-box; margin-bottom: 12px;
 }
 #body-seg button { padding: 6px 4px; }
+
+/* ---------- timer ---------- */
+.timer-screen {
+  position: fixed; inset: 0; z-index: 15;
+  background: var(--ground);
+  display: flex; flex-direction: column; align-items: center;
+  padding: calc(14px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.timer-screen[hidden] { display: none; }
+.timer-screen > * { width: 100%; max-width: 400px; }
+.timer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
+.timer-tabs { display: grid; grid-template-columns: repeat(3, auto); max-width: none; }
+.timer-tabs button { padding: 6px 10px; }
+#timer-sound .mute { display: none; }
+#timer-sound[aria-pressed="false"] .wave { display: none; }
+#timer-sound[aria-pressed="false"] .mute { display: inline; }
+
+.timer-dial { position: relative; width: min(76vw, 300px); aspect-ratio: 1; margin: 4px auto 8px; }
+.timer-dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.dial-track { fill: none; stroke: var(--surface-2); stroke-width: 4.5; }
+.dial-value {
+  fill: none; stroke: var(--done); stroke-width: 4.5; stroke-linecap: round;
+  stroke-dasharray: 289.03; stroke-dashoffset: 0;
+}
+.timer-screen[data-kind="rest"] .dial-value { stroke: var(--accent); }
+.timer-screen[data-kind="prep"] .dial-value { stroke: var(--ink-faint); }
+.dial-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.dial-phase { font-size: 15px; font-weight: 600; color: var(--ink-dim); margin-bottom: 4px; }
+.timer-screen[data-kind="work"] .dial-phase { color: var(--done); }
+.timer-screen[data-kind="rest"] .dial-phase { color: var(--accent); }
+.dial-time { font-size: clamp(54px, 17vw, 76px); font-weight: 700; color: var(--ink); line-height: 1; letter-spacing: -1px; }
+.dial-time small { font-size: 0.4em; color: var(--ink-dim); font-weight: 600; letter-spacing: 0; }
+.dial-sub { margin-top: 8px; font-size: 13px; font-weight: 500; color: var(--ink-dim); min-height: 16px; }
+.dial-next { text-align: center; font-size: 12.5px; color: var(--ink-faint); min-height: 16px; margin-bottom: 14px; }
+
+.timer-config { margin-bottom: 16px; }
+.timer-config[hidden] { display: none; }
+.timer-config .chips { justify-content: center; margin-bottom: 12px; }
+.goal-value.wide { min-width: 52px; }
+.timer-screen.running .timer-config:not(#cfg-stopwatch) { opacity: 0.35; pointer-events: none; }
+
+.laps { display: flex; flex-direction: column; max-height: 30vh; overflow-y: auto; }
+.lap { display: flex; justify-content: space-between; padding: 8px 4px; border-top: 1px solid var(--border); font-size: 13px; color: var(--ink-dim); }
+.lap b { color: var(--ink); font-weight: 600; }
+
+.timer-controls { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: auto; }
+.timer-controls .ghost-btn, .timer-controls .settings-close { margin: 0; padding: 15px; font-size: 15px; }
+.timer-screen.running #timer-main { background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); }
+#timer-mark { margin-top: 10px; border-color: var(--done); color: var(--done); }
+#timer-mark[hidden] { display: none; }
+
+.toast-action { color: #8FB3F7; }
+.swatch.auto { background: linear-gradient(135deg, #F3F4F7 0 50%, #10131A 50% 100%); }
+.hint.tight { margin: -8px 0 12px; }

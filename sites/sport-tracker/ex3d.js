@@ -110,7 +110,7 @@ function applyPose(J, p) {
     J["hip" + s].rotation.set(-v("hip", s) * D, 0, v("hipAbd", s) * D * sx);
     J["kn" + s].rotation.x = v("knee", s) * D;
     J["an" + s].rotation.x = (p.freeFeet ? v("ankle", s) : v("hip", s) - v("knee", s) + v("ankle", s)) * D;
-    J["sh" + s].rotation.set(-v("sh", s) * D, 0, v("abd", s) * D * sx, "ZXY");
+    J["sh" + s].rotation.set(-v("sh", s) * D, v("tw", s) * D * sx, v("abd", s) * D * sx, "ZXY");
     J["el" + s].rotation.x = -v("el", s) * D;
   }
   J.root.rotation.set((p.pitch || 0) * D, 0, (p.roll || 0) * D);
@@ -168,7 +168,7 @@ function parallelBars(y) {
 const hang = (lean) => ({ sh: lean }); // arms vertical while torso leans
 const EX = {
   squat: { name: "Приседания со штангой", eq: "barBack", fix: "feet",
-    A: { lean: 8, hip: 0, knee: 0, sh: 20, abd: 75, el: 115 }, B: { lean: 40, hip: 100, knee: 135, sh: 20, abd: 75, el: 115 },
+    A: { lean: 8, hip: 0, knee: 0, sh: -25, abd: 60, tw: 90, el: 75 }, B: { lean: 40, hip: 100, knee: 135, sh: -25, abd: 60, tw: 90, el: 75 },
     cues: ["Стопы на ширине плеч, носки чуть врозь", "Таз назад и вниз, колени по линии носков", "Опустись до параллели бёдер с полом", "Спина ровная, вес на середине стопы, вставай мощно"] },
   deadlift: { name: "Становая тяга", eq: "barHands", fix: "feet",
     A: { lean: 58, hip: 70, knee: 92, ...hang(58), el: 0 }, B: { lean: 0, hip: 0, knee: 0, sh: 0, el: 0 }, startB: false,
@@ -263,12 +263,184 @@ const EX = {
 };
 const ALIAS = { legpress: "legpress", pulldown: "pulldown" };
 
+
+// ---------- realistic human (CC0 MakeHuman character, Mixamo-named skeleton) ----------
+// The invisible procedural skeleton above keeps doing all the posing and contact logic; the realistic
+// character copies its joint rotations every frame. Its bone lengths are written back into that skeleton,
+// so hands meet the bar and feet meet the floor exactly. Working muscles glow through the skin by bone.
+let human = null, humanLoading = null;
+const GLOW_MAP = {
+  chest: [["Spine2", "F"]], abs: [["Spine", "F"], ["Spine1", "F"]], lats: [["Spine1", "B"], ["Spine2", "B"]],
+  traps: [["Neck", "B"], ["LeftShoulder", "B"], ["RightShoulder", "B"]], lowerback: [["Spine", "B"]],
+  shoulders: [["LeftShoulder", "A"], ["RightShoulder", "A"]], biceps: [["LeftArm", "F"], ["RightArm", "F"]],
+  triceps: [["LeftArm", "B"], ["RightArm", "B"]], forearms: [["LeftForeArm", "A"], ["RightForeArm", "A"]],
+  glutes: [["Hips", "B"]], quads: [["LeftUpLeg", "F"], ["RightUpLeg", "F"]], hamstrings: [["LeftUpLeg", "B"], ["RightUpLeg", "B"]],
+  calves: [["LeftLeg", "B"], ["RightLeg", "B"]],
+};
+function loadHuman() {
+  if (!humanLoading) humanLoading = import("./vendor/three/GLTFLoader.js").then(({ GLTFLoader }) => new Promise((res) => {
+    new GLTFLoader().load("./vendor/models/athlete.glb", (g) => { try { res(prepHuman(g)); } catch (e) { console.error(e); res(null); } }, undefined, (e) => { console.warn(e); res(null); });
+  })).catch(() => null);
+  return humanLoading;
+}
+function prepHuman(g) {
+  const sc = g.scene, B = {};
+  let skinned = null; const meshes = [];
+  sc.traverse((o) => { if (o.isBone) B[o.name] = o; if (o.isSkinnedMesh) { skinned = skinned || o; meshes.push(o); o.frustumCulled = false; } });
+  if (!B.Hips || !skinned) return null;
+  sc.updateMatrixWorld(true);
+  const rest = {};
+  Object.values(B).forEach((b) => { rest[b.name] = { q: b.getWorldQuaternion(new THREE.Quaternion()), p: b.getWorldPosition(new THREE.Vector3()), lq: b.quaternion.clone() }; });
+  // which model side is on +x
+  const posSide = rest.LeftArm.p.x > 0 ? "Left" : "Right";
+  // glow through the skin
+  const bones = skinned.skeleton.bones, n = bones.length;
+  const uF = new Float32Array(64), uB = new Float32Array(64), uni = { uGlowF: { value: uF }, uGlowB: { value: uB }, uPulse: { value: 1 } };
+  meshes.flatMap((o) => (Array.isArray(o.material) ? o.material : [o.material])).forEach((m) => {
+    if (!/^skin/i.test(m.name)) return;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, uni);
+      sh.vertexShader = "uniform float uGlowF[64];\nuniform float uGlowB[64];\nvarying float vGlow;\n" + sh.vertexShader.replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+        vGlow = 0.0;
+        #ifdef USE_SKINNING
+        { float fz = smoothstep(-0.35, 0.35, objectNormal.z);
+          vGlow = skinWeight.x * mix(uGlowB[int(skinIndex.x)], uGlowF[int(skinIndex.x)], fz)
+                + skinWeight.y * mix(uGlowB[int(skinIndex.y)], uGlowF[int(skinIndex.y)], fz)
+                + skinWeight.z * mix(uGlowB[int(skinIndex.z)], uGlowF[int(skinIndex.z)], fz)
+                + skinWeight.w * mix(uGlowB[int(skinIndex.w)], uGlowF[int(skinIndex.w)], fz); }
+        #endif`);
+      sh.fragmentShader = "uniform float uPulse;\nvarying float vGlow;\n" + sh.fragmentShader
+        .replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.16, 0.08), clamp(vGlow * uPulse * 0.75, 0.0, 0.8));")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(0.5, 0.06, 0.02) * vGlow * uPulse;");
+    };
+    m.needsUpdate = true;
+  });
+  const idx = {}; bones.forEach((b, i) => { idx[b.name] = i; });
+  // a gripping hand: curl the fingers once (they are not driven by the poses)
+  const ax = "x", sgn = 1, fingers = [];
+  Object.values(B).forEach((b) => {
+    const m = b.name.match(/Hand(Index|Middle|Ring|Pinky|Thumb)([123])$/);
+    if (!m) return;
+    const thumb = m[1] === "Thumb", ang = (thumb ? (m[2] === "1" ? 0 : 25) : m[2] === "1" ? 60 : 75) * D * sgn * (/^Left/.test(b.name) ? 1 : 1);
+    const axis = new THREE.Vector3(ax === "x" ? 1 : 0, 0, ax === "z" ? 1 : 0);
+    const open = b.quaternion.clone();
+    fingers.push({ b, open, fist: open.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang)) });
+  });
+  return { fingers, scene: sc, B, rest, posSide, uF, uB, uni, idx, n, maps: null };
+}
+const dist = (a, b) => a.distanceTo(b);
+// write the character's proportions into the procedural skeleton (my L is on -x)
+function fitSkeletonTo(H, J) {
+  const R = H.rest, side = (my) => (my === "R") === (H.posSide === "Left") ? "Left" : "Right";
+  const hp = R.Hips.p;
+  for (const s of ["L", "R"]) {
+    const m = side(s), sx = s === "L" ? -1 : 1;
+    const arm = R[m + "Arm"].p, fore = R[m + "ForeArm"].p, hand = R[m + "Hand"].p;
+    J["sh" + s].position.set(Math.abs(arm.x - hp.x) * sx, arm.y - hp.y, 0);
+    J["el" + s].position.y = -dist(arm, fore);
+    J["hand" + s].position.y = -(dist(fore, hand) + 0.075);
+    const up = R[m + "UpLeg"].p, leg = R[m + "Leg"].p, foot = R[m + "Foot"].p, toe = R[m + "ToeBase"].p;
+    J["hip" + s].position.set(Math.abs(up.x - hp.x) * sx, up.y - hp.y, 0);
+    J["kn" + s].position.y = -dist(up, leg);
+    J["an" + s].position.y = -dist(leg, foot);
+    J["toe" + s].position.set(0, -foot.y, Math.max(0.14, toe.z - foot.z + 0.06));
+    J["heel" + s].position.set(0, -foot.y, -0.05);
+  }
+  J.neck.position.y = R.Neck.p.y - hp.y;
+  J.shBaseY = J.shR.position.y;
+  // hide the sculpted stand-in
+  J.root.traverse((o) => { if (o.isMesh) o.visible = false; });
+}
+// retarget table: model bone → my joint group, built at my zero pose
+function buildMaps(H, J) {
+  const R = H.rest, side = (my) => (my === "R") === (H.posSide === "Left") ? "Left" : "Right";
+  const rows = [["Hips", "root", ["Spine2", "Neck"], [0, 1, 0]], ["Spine", "spine:0.35", ["Spine", "Spine1"], [0, 1, 0]], ["Spine1", "spine:0.7", ["Spine1", "Spine2"], [0, 1, 0]],
+    ["Spine2", "spine", ["Spine2", "Neck"], [0, 1, 0]], ["Neck", "neck", ["Neck", "Head"], [0, 1, 0]], ["Head", "neck", ["Head", "HeadTop_End"], [0, 1, 0]]];
+  for (const s of ["L", "R"]) {
+    const m = side(s), toeZ = J["toe" + s].position.z, fy = -J["toe" + s].position.y;
+    rows.push([m + "Arm", "sh" + s, [m + "Arm", m + "ForeArm"], [0, -1, 0]], [m + "ForeArm", "el" + s, [m + "ForeArm", m + "Hand"], [0, -1, 0]],
+      [m + "Hand", "el" + s, [m + "ForeArm", m + "Hand"], [0, -1, 0]], [m + "UpLeg", "hip" + s, [m + "UpLeg", m + "Leg"], [0, -1, 0]],
+      [m + "Leg", "kn" + s, [m + "Leg", m + "Foot"], [0, -1, 0]], [m + "Foot", "an" + s, [m + "Foot", m + "ToeBase"], [0, -fy + 0.03, toeZ - 0.06]]);
+  }
+  return rows.filter((r) => H.B[r[0]] && R[r[2][0]] && R[r[2][1]]).map(([bone, grp, [a, b], my]) => {
+    const md = R[b].p.clone().sub(R[a].p).normalize(), myd = new THREE.Vector3(...my).normalize();
+    const off = new THREE.Quaternion().setFromUnitVectors(md, myd);
+    const [g, frac] = grp.split(":");
+    const twist = /(ForeArm|Hand)$/.test(bone) ? (bone.startsWith(H.posSide) ? 1 : -1) : 0;
+    return { bone: H.B[bone], grp: g, frac: frac ? Number(frac) : null, pre: off.multiply(R[bone].q), twist };
+  });
+}
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _hInv = new THREE.Quaternion();
+function hq(o, out) { o.getWorldQuaternion(out); return out.premultiply(_hInv); }
+const _Y = new THREE.Vector3(0, 1, 0);
+function retarget(H, J, pron = 0) {
+  holder.getWorldQuaternion(_hInv).invert();
+  const done = new Map();
+  const parentQ = (o) => {
+    if (o === H.scene || !o) return new THREE.Quaternion();
+    if (done.has(o)) return done.get(o).clone();
+    return parentQ(o.parent).multiply(o.quaternion);
+  };
+  const qRoot = hq(J.root, new THREE.Quaternion());
+  for (const m of H.maps) {
+    let my;
+    if (m.frac != null) my = qRoot.clone().slerp(hq(J.spine, _q2), m.frac);
+    else my = hq(J[m.grp], new THREE.Quaternion());
+    const target = my.multiply(m.pre);
+    if (m.twist && pron) target.multiply(_q.setFromAxisAngle(_Y, pron * D * m.twist));
+    const pq = parentQ(m.bone.parent);
+    m.bone.quaternion.copy(pq.invert().multiply(target));
+    done.set(m.bone, target);
+  }
+  // pelvis position follows the procedural root
+  const p = lp(J.root);
+  const par = H.B.Hips.parent; par.updateMatrixWorld(true);
+  H.B.Hips.position.copy(par.worldToLocal(holder.localToWorld(p)));
+  H.scene.updateMatrixWorld(true);
+}
+// where the hand closes, and the line of the knuckles (index → pinky), in the turntable frame
+function grip(H, side) {
+  const m = side === "R" ? (H.posSide === "Left" ? "Left" : "Right") : (H.posSide === "Left" ? "Right" : "Left");
+  const mid = H.B[m + "HandMiddle1"], ix = H.B[m + "HandIndex1"], pk = H.B[m + "HandPinky1"], hd = H.B[m + "Hand"];
+  if (!mid || !ix || !pk) return null;
+  const c = lp(hd).lerp(lp(mid), 0.75), a = lp(pk).sub(lp(ix)).normalize();
+  return { c, a };
+}
+function setGlow(H, exId, effort) {
+  if (!H.glowFor || H.glowFor !== exId) {
+    H.uF.fill(0); H.uB.fill(0);
+    const m = typeof exMuscles === "function" ? exMuscles(exId) : {};
+    Object.entries(m).forEach(([k, v]) => {
+      const lvl = v >= 0.9 ? 0.85 : v >= 0.4 ? 0.35 : 0;
+      (GLOW_MAP[k] || []).forEach(([b, f]) => {
+        const i = H.idx[b]; if (i == null) return;
+        if (f !== "B") H.uF[i] = Math.max(H.uF[i], lvl);
+        if (f !== "F") H.uB[i] = Math.max(H.uB[i], lvl);
+      });
+    });
+    H.glowFor = exId;
+  }
+  H.uni.uPulse.value = 0.55 + 0.6 * effort;
+}
+function adoptHuman() {
+  if (!human || !body) return;
+  if (human.scene.parent !== holder) holder.add(human.scene);
+  fitSkeletonTo(human, body.J);
+  // maps are measured at the zero pose
+  applyPose(body.J, {}); body.J.root.position.set(0, 1, 0);
+  human.maps = buildMaps(human, body.J);
+  if (cur) { cur.fit = fitFor(cur.ex, cur.eq); setFingers(cur.ex); }
+}
+// a fist round the handle, open hands on the floor
+function setFingers(ex) { if (human) human.fingers.forEach((f) => f.b.quaternion.copy(ex.eq && ex.eq !== "pullbar" && ex.eq !== "dipbars" || ex.eq === "pullbar" ? f.fist : f.open)); }
+
 // ---------- scene ----------
 let freezeK = null, freezeYaw = null, blob = null;
 let renderer, scene, camera, body, eqGroup, holder, raf = null, cur = null, t0 = 0, speed = 1, dragging = false, yaw = -0.65, lastX = 0, autoSpin = true;
 function setupScene(container) {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   container.innerHTML = ""; container.appendChild(renderer.domElement);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
@@ -382,6 +554,18 @@ function placeEquipment(ex, eq) {
     else d.position.copy(lp(J["hand" + d.userData.side]));
   });
 }
+const _X = new THREE.Vector3(1, 0, 0);
+function placeGrips(ex, eq) {
+  const gL = grip(human, "L"), gR = grip(human, "R");
+  if (!gL || !gR) return;
+  if (eq.bar && ex.eq === "barHands") eq.bar.position.copy(gL.c).add(gR.c).multiplyScalar(0.5);
+  eq.dbs.forEach((d) => {
+    if (d.userData.side === "both") { d.position.copy(gL.c).add(gR.c).multiplyScalar(0.5); return; }
+    const g = d.userData.side === "L" ? gL : gR;
+    d.position.copy(g.c);
+    if (ex.eq !== "kettlebell") d.quaternion.setFromUnitVectors(_X, g.a);
+  });
+}
 function frame(now) {
   raf = requestAnimationFrame(frame);
   if (!cur) return;
@@ -397,14 +581,20 @@ function frame(now) {
   const effort = ex.static ? 0.6 + 0.4 * Math.sin(now / 500) : Math.sin(Math.PI * k);
   glow.forEach((mt) => { mt.emissiveIntensity = mt.userData.base * (0.65 + 0.55 * effort); });
   if (ex.static) pose.pitch = (ex.A.pitch || 0) + Math.sin(now / 600) * 0.6;
+  if (autoSpin && !dragging) yaw += 0.004 * speed;
+  holder.rotation.y = freezeYaw != null ? freezeYaw : yaw;
+  holder.updateMatrixWorld(true);
   placeBody(ex, pose);
-  if (ex.shrug) { body.J.shL.position.y = 0.52 + 0.05 * Math.sin((now - t0) / (500 / speed)) ** 2; body.J.shR.position.y = body.J.shL.position.y; }
+  if (ex.shrug) { body.J.shL.position.y = (body.J.shBaseY || 0.52) + 0.05 * Math.sin((now - t0) / (500 / speed)) ** 2; body.J.shR.position.y = body.J.shL.position.y; }
   placeEquipment(ex, cur.eq);
+  if (human && human.maps && human.scene.parent === holder) {
+    retarget(human, body.J, ex.pron ?? (["barHands", "barBack"].includes(ex.eq) ? 90 : 0));
+    setGlow(human, cur.exId, effort);
+    placeGrips(ex, cur.eq);
+  }
   const pr = lp(body.J.root); blob.position.x = pr.x; blob.position.z = pr.z;
   const lyingNow = ["lying", "plank", "back", "hyper", "bridge"].includes(ex.fix);
   blob.scale.set(lyingNow ? 0.8 : 0.7, lyingNow ? 1.9 : 0.7, 1);
-  if (autoSpin && !dragging) yaw += 0.004 * speed;
-  holder.rotation.y = freezeYaw != null ? freezeYaw : yaw;
   const f = cur.fit;
   camera.position.set(0, f.cy + f.r * 0.35, f.dist);
   camera.lookAt(0, f.cy, 0);
@@ -438,6 +628,8 @@ export function open3D(exId, opts = {}) {
   if (body) holder.remove(body.root);
   if (eqGroup) holder.remove(eqGroup);
   body = buildBody(); holder.add(body.root);
+  if (human) adoptHuman();
+  else loadHuman().then((h) => { human = h; if (h && body) adoptHuman(); });
   const ttl = document.getElementById("ex3d-title"), cues = document.getElementById("ex3d-cues"), mus = document.getElementById("ex3d-muscles");
   cues.innerHTML = "";
   if (!ex) {
@@ -452,7 +644,8 @@ export function open3D(exId, opts = {}) {
   const names = (typeof MUSCLES !== "undefined" ? list.filter((x) => x.v >= 0.4).map((x) => MUSCLES[x.k].toLowerCase()) : []);
   mus.innerHTML = "";
   if (names.length) { const b = document.createElement("b"); b.textContent = "Работают: "; mus.append(b, names.join(", ")); }
-  cur = { ex, eq: buildEquipment(ex) };
+  cur = { ex, exId: key, eq: buildEquipment(ex) };
+  setFingers(ex);
   cur.fit = fitFor(ex, cur.eq);
   t0 = performance.now(); autoSpin = true; yaw = -0.65;
   resize(box); cur.fit = fitFor(ex, cur.eq);

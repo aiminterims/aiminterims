@@ -1186,7 +1186,7 @@ body { padding-bottom: 170px; }
 .ex3d-loading[hidden] { display: none; }
 .ex3d-tip { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--ink-dim); opacity: .8; pointer-events: none; }
 .ex3d-muscles { margin: 10px 0 4px; font-size: 13px; color: var(--ink-dim); }
-.ex3d-muscles b { color: var(--done); font-weight: 600; }
+.ex3d-muscles b { color: #F07A55; font-weight: 600; }
 .ex3d-cues { margin: 6px 0 12px; padding-left: 20px; font-size: 13.5px; line-height: 1.5; }
 .ex3d-cues li { margin: 3px 0; }
 .ex3d-btns { display: flex; gap: 8px; margin-bottom: 10px; }

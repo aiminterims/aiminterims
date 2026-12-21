@@ -6,42 +6,97 @@ const D = Math.PI / 180;
 // ---------- mannequin ----------
 const C = { body: 0x8a93a6, joint: 0x5b6373, main: 0x3da874, help: 0x2e6f52, metal: 0xc9ced8, plate: 0x4a5266, wood: 0x4a3f36 };
 function mat(color) { return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 }); }
-function capsule(len, r, material) {
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), 6, 14), material);
-  m.position.y = -len / 2; return m;
+// ---------- virtual bodybuilder ----------
+// Same joint hierarchy as before (pelvis → spine → neck; shoulders → elbows → hands; hips → knees → ankles),
+// but the body is sculpted from muscle shapes: V-taper torso, pecs, abs, lats, traps, delts, biceps, triceps,
+// quads, hamstrings, glutes, calves. Working muscles glow and "pump" with the effort.
+const MUSCLE_KEYS = ["chest", "abs", "lats", "traps", "lowerback", "shoulders", "biceps", "triceps", "forearms", "glutes", "quads", "hamstrings", "calves"];
+function skinMat() {
+  return new THREE.MeshPhysicalMaterial({ color: 0xb4774f, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: new THREE.Color(0xffc9a8), emissive: 0xe0452a, emissiveIntensity: 0 });
+}
+const ell = (material, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), material);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); return m;
+};
+// limb along -y from its joint: profile [[t 0..1, radius], ...]
+function lathe(material, len, prof, sx = 1, sz = 1) {
+  const pts = prof.map(([t, r]) => new THREE.Vector2(r, -t * len)).reverse(); // bottom→top: normals face out
+  const g = new THREE.LatheGeometry(pts, 24);
+  const m = new THREE.Mesh(g, material); m.scale.set(sx, 1, sz); return m;
 }
 function buildBody() {
-  const M = { torso: mat(C.body), arm: mat(C.body), fore: mat(C.body), thigh: mat(C.body), shin: mat(C.body), joint: mat(C.joint), head: mat(C.body), shoulder: mat(C.joint), glute: mat(C.body) };
+  const skin = skinMat();
+  const M = { skin };
+  MUSCLE_KEYS.forEach((k) => { M[k] = skinMat(); });
+  M.glutes = new THREE.MeshStandardMaterial({ color: 0x1d2433, roughness: 0.8, emissive: 0xe0452a, emissiveIntensity: 0 }); // under the shorts
+  const shorts = new THREE.MeshStandardMaterial({ color: 0x1d2433, roughness: 0.8 });
+  const stripe = new THREE.MeshStandardMaterial({ color: 0x5b8def, roughness: 0.6 });
+  const shoe = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.6 });
+  const sole = new THREE.MeshStandardMaterial({ color: 0xe8eaee, roughness: 0.7 });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x241a14, roughness: 0.9 });
   const root = new THREE.Group();
   const J = { root };
-  // spine (torso leans around the pelvis)
+
+  // pelvis in shorts + glutes
+  const trunks = lathe(shorts, 0.22, [[0, 0.135], [0.35, 0.15], [0.8, 0.155], [1, 0.12]], 1.18, 0.82); trunks.position.y = 0.09; root.add(trunks);
+  for (const s of [-1, 1]) root.add(ell(M.glutes, 0.065 * s, -0.05, -0.055, 0.08, 0.09, 0.07));
+
+
   const spine = new THREE.Group(); root.add(spine); J.spine = spine;
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.36, 8, 16), M.torso); torso.scale.set(1.25, 1, 0.72); torso.position.y = 0.3; spine.add(torso);
-  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), M.glute); pelvis.scale.set(1.15, 0.75, 0.85); root.add(pelvis);
+  // trunk: narrow waist → wide chest (V-taper)
+  const trunk = lathe(skin, 0.6, [[0, 0.075], [0.08, 0.15], [0.2, 0.178], [0.4, 0.172], [0.62, 0.14], [0.85, 0.125], [1, 0.13]], 1.18, 0.62);
+  trunk.position.y = 0.6; spine.add(trunk);
+  // chest
+  for (const s of [-1, 1]) spine.add(ell(M.chest, 0.08 * s, 0.44, 0.088, 0.095, 0.065, 0.05, 0.2, 0, -0.2 * s));
+  // abs 3×2 + obliques
+  for (let r = 0; r < 3; r++) for (const s of [-1, 1]) spine.add(ell(M.abs, 0.032 * s, 0.14 + r * 0.07, 0.07 + r * 0.006, 0.029, 0.03, 0.022));
+  for (const s of [-1, 1]) spine.add(ell(M.abs, 0.12 * s, 0.18, 0.03, 0.04, 0.09, 0.05, 0, 0, 0.12 * s));
+  // lats (the wings) and upper back
+  for (const s of [-1, 1]) spine.add(ell(M.lats, 0.165 * s, 0.35, -0.03, 0.055, 0.15, 0.075, 0, 0, 0.3 * s));
+  spine.add(ell(M.lats, 0, 0.41, -0.07, 0.15, 0.12, 0.05));
+  // traps
+  spine.add(ell(M.traps, 0, 0.56, -0.025, 0.13, 0.06, 0.065));
+  // spinal erectors
+  for (const s of [-1, 1]) spine.add(ell(M.lowerback, 0.04 * s, 0.17, -0.068, 0.035, 0.11, 0.03));
+
   const neck = new THREE.Group(); neck.position.y = 0.6; spine.add(neck); J.neck = neck;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), M.head); head.position.y = 0.13; head.scale.set(0.9, 1.08, 1); neck.add(head);
-  const nm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 10), M.joint); nm.position.y = 0.03; neck.add(nm);
+  const nk = lathe(skin, 0.1, [[0, 0.066], [1, 0.07]]); nk.position.y = 0.09; neck.add(nk);
+  const head = new THREE.Group(); head.position.y = 0.15; neck.add(head);
+  head.add(ell(skin, 0, 0, 0.005, 0.085, 0.105, 0.095));
+  head.add(ell(skin, 0, -0.05, 0.025, 0.06, 0.042, 0.055)); // jaw
+  head.add(ell(hair, 0, 0.03, -0.01, 0.089, 0.085, 0.096)); // short hair
+  for (const s of [-1, 1]) head.add(ell(skin, 0.085 * s, 0, -0.005, 0.015, 0.025, 0.015)); // ears
+
   for (const s of ["L", "R"]) {
     const sx = s === "L" ? -1 : 1;
     // arm
     const sh = new THREE.Group(); sh.position.set(0.22 * sx, 0.52, 0); spine.add(sh); J["sh" + s] = sh;
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), M.shoulder); sh.add(ball);
-    sh.add(capsule(0.3, 0.055, M.arm));
+    sh.add(ell(M.shoulders, 0.012 * sx, -0.02, 0, 0.085, 0.095, 0.085)); // deltoid cap
+    sh.add(lathe(skin, 0.3, [[0, 0.055], [0.5, 0.055], [0.85, 0.045], [1, 0.04]]));
+    sh.add(ell(M.biceps, 0, -0.15, 0.03, 0.044, 0.085, 0.045));
+    sh.add(ell(M.triceps, 0, -0.12, -0.028, 0.046, 0.1, 0.042));
     const el = new THREE.Group(); el.position.y = -0.3; sh.add(el); J["el" + s] = el;
-    el.add(new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), M.joint));
-    el.add(capsule(0.27, 0.045, M.fore));
+    el.add(ell(skin, 0, 0, 0, 0.04, 0.04, 0.04));
+    el.add(lathe(M.forearms, 0.27, [[0, 0.042], [0.25, 0.05], [0.6, 0.04], [1, 0.028]], 1.1, 0.9));
     const hand = new THREE.Group(); hand.position.y = -0.29; el.add(hand); J["hand" + s] = hand;
-    hand.add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), M.joint));
+    hand.add(ell(skin, 0, -0.01, 0.005, 0.028, 0.05, 0.04));
     // leg
     const hip = new THREE.Group(); hip.position.set(0.1 * sx, -0.04, 0); root.add(hip); J["hip" + s] = hip;
-    hip.add(capsule(0.45, 0.075, M.thigh));
+    hip.add(lathe(skin, 0.45, [[0, 0.09], [0.35, 0.085], [0.8, 0.062], [1, 0.05]]));
+    hip.add(lathe(shorts, 0.16, [[0, 0.098], [1, 0.094]]));
+    const st = lathe(stripe, 0.014, [[0, 0.096], [1, 0.096]]); st.position.y = -0.145; hip.add(st);
+    hip.add(ell(M.quads, 0.02 * sx, -0.26, 0.035, 0.07, 0.17, 0.065)); // sweep
+    hip.add(ell(M.quads, -0.035 * sx, -0.37, 0.03, 0.04, 0.06, 0.04)); // teardrop
+    hip.add(ell(M.hamstrings, 0, -0.26, -0.032, 0.065, 0.16, 0.06));
     const kn = new THREE.Group(); kn.position.y = -0.45; hip.add(kn); J["kn" + s] = kn;
-    kn.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), M.joint));
-    kn.add(capsule(0.43, 0.058, M.shin));
+    kn.add(ell(skin, 0, 0, 0.003, 0.05, 0.048, 0.048));
+    kn.add(lathe(skin, 0.43, [[0, 0.05], [0.4, 0.045], [0.8, 0.032], [1, 0.03]]));
+    kn.add(ell(M.calves, 0, -0.14, -0.03, 0.05, 0.1, 0.045));
     const an = new THREE.Group(); an.position.y = -0.43; kn.add(an); J["an" + s] = an;
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.24), M.joint); foot.position.set(0, -0.03, 0.07); an.add(foot);
-    const toe = new THREE.Group(); toe.position.set(0, -0.06, 0.19); an.add(toe); J["toe" + s] = toe;
-    const heel = new THREE.Group(); heel.position.set(0, -0.06, -0.05); an.add(heel); J["heel" + s] = heel;
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.16, 6, 12), shoe); f.rotation.x = Math.PI / 2; f.scale.set(1.05, 1, 0.75); f.position.set(0, -0.035, 0.07); an.add(f);
+    const so = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.015, 0.25), sole); so.position.set(0, -0.062, 0.07); an.add(so);
+    const toe = new THREE.Group(); toe.position.set(0, -0.07, 0.19); an.add(toe); J["toe" + s] = toe;
+    const heel = new THREE.Group(); heel.position.set(0, -0.07, -0.05); an.add(heel); J["heel" + s] = heel;
   }
   return { root, J, M };
 }
@@ -209,7 +264,7 @@ const EX = {
 const ALIAS = { legpress: "legpress", pulldown: "pulldown" };
 
 // ---------- scene ----------
-let freezeK = null, freezeYaw = null;
+let freezeK = null, freezeYaw = null, blob = null;
 let renderer, scene, camera, body, eqGroup, holder, raf = null, cur = null, t0 = 0, speed = 1, dragging = false, yaw = -0.65, lastX = 0, autoSpin = true;
 function setupScene(container) {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -223,7 +278,14 @@ function setupScene(container) {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), new THREE.MeshStandardMaterial({ color: 0x1a1e27, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.58, 1.62, 64), new THREE.MeshBasicMaterial({ color: 0x2b3140 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
+  const fill = new THREE.DirectionalLight(0xffd9bf, 0.5); fill.position.set(-2, 1, 3); scene.add(fill);
   holder = new THREE.Group(); scene.add(holder);
+  // soft contact shadow under the athlete
+  const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+  const g2 = cv.getContext("2d"), rg = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, "rgba(0,0,0,0.55)"); rg.addColorStop(1, "rgba(0,0,0,0)"); g2.fillStyle = rg; g2.fillRect(0, 0, 64, 64);
+  blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.004; blob.scale.set(0.9, 0.9, 1); holder.add(blob);
   const el = renderer.domElement;
   el.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; autoSpin = false; el.setPointerCapture(e.pointerId); });
   el.addEventListener("pointermove", (e) => { if (!dragging) return; yaw += (e.clientX - lastX) * 0.012; lastX = e.clientX; });
@@ -234,17 +296,16 @@ function resize(container) {
   const w = container.clientWidth, h = container.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
+let glow = [];
 function highlight(exId) {
   const m = typeof exMuscles === "function" ? exMuscles(exId) : {};
-  const lv = (ids) => Math.max(0, ...ids.map((k) => m[k] || 0));
-  const paint = (material, v) => material.color.setHex(v >= 0.9 ? C.main : v >= 0.4 ? C.help : C.body);
-  paint(body.M.thigh, lv(["quads", "hamstrings"]));
-  paint(body.M.glute, lv(["glutes"]));
-  paint(body.M.shin, lv(["calves"]));
-  paint(body.M.torso, lv(["chest", "lats", "traps", "lowerback", "abs"]));
-  paint(body.M.shoulder, lv(["shoulders"]));
-  paint(body.M.arm, lv(["biceps", "triceps"]));
-  paint(body.M.fore, lv(["forearms"]));
+  glow = [];
+  MUSCLE_KEYS.forEach((k) => {
+    const v = m[k] || 0, mt = body.M[k];
+    mt.userData.base = v >= 0.9 ? 0.55 : v >= 0.4 ? 0.22 : 0;
+    mt.emissiveIntensity = mt.userData.base;
+    if (mt.userData.base) glow.push(mt);
+  });
   return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ k, v }));
 }
 function buildEquipment(ex) {
@@ -333,10 +394,15 @@ function frame(now) {
   k = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, k)));
   if (freezeK != null) k = freezeK;
   const pose = lerpPose(ex.A, ex.B, k);
+  const effort = ex.static ? 0.6 + 0.4 * Math.sin(now / 500) : Math.sin(Math.PI * k);
+  glow.forEach((mt) => { mt.emissiveIntensity = mt.userData.base * (0.65 + 0.55 * effort); });
   if (ex.static) pose.pitch = (ex.A.pitch || 0) + Math.sin(now / 600) * 0.6;
   placeBody(ex, pose);
   if (ex.shrug) { body.J.shL.position.y = 0.52 + 0.05 * Math.sin((now - t0) / (500 / speed)) ** 2; body.J.shR.position.y = body.J.shL.position.y; }
   placeEquipment(ex, cur.eq);
+  const pr = lp(body.J.root); blob.position.x = pr.x; blob.position.z = pr.z;
+  const lyingNow = ["lying", "plank", "back", "hyper", "bridge"].includes(ex.fix);
+  blob.scale.set(lyingNow ? 0.8 : 0.7, lyingNow ? 1.9 : 0.7, 1);
   if (autoSpin && !dragging) yaw += 0.004 * speed;
   holder.rotation.y = freezeYaw != null ? freezeYaw : yaw;
   const f = cur.fit;

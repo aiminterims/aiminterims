@@ -974,8 +974,13 @@ function renderMuscles() {
   const st = muscleStats(muscleDays);
   const lv = {};
   Object.keys(MUSCLES).forEach((id) => { lv[id] = levelOf(st.sum[id], muscleDays); });
-  drawBody("map-front", FRONT, FRONT_MID, lv);
-  drawBody("map-back", BACK, BACK_MID, lv);
+  if (typeof drawAnatomy === "function") {
+    drawAnatomy("map-front", ANAT_FRONT_SIDE, ANAT_FRONT_MID, lv, muscleSel);
+    drawAnatomy("map-back", ANAT_BACK_SIDE, ANAT_BACK_MID, lv, muscleSel);
+  } else {
+    drawBody("map-front", FRONT, FRONT_MID, lv);
+    drawBody("map-back", BACK, BACK_MID, lv);
+  }
   document.querySelectorAll("#muscle-seg button").forEach((b) => b.classList.toggle("on", Number(b.dataset.days) === muscleDays));
 
   const info = document.getElementById("muscle-info");

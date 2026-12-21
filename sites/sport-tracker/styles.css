@@ -979,3 +979,18 @@ body { padding-bottom: 96px; }
 .exs-next-box .hint { margin: 4px 0 0; }
 .hist-label { margin-top: 16px; }
 .hist-vol { font-size: 11.5px; color: var(--ink-faint); white-space: nowrap; }
+
+/* anatomical figure */
+.body-maps svg { max-width: 170px; }
+.anat-neutral { fill: #3A3340; stroke: #0F1218; stroke-width: 1.1; stroke-linejoin: round; }
+.mus { fill: #5A4752; stroke: #0F1218; stroke-width: 1.1; stroke-linejoin: round; }
+.mus.l1 { fill: #2E7A57; }
+.mus.l2 { fill: #36A06D; }
+.mus.l3 { fill: #4CCB8A; }
+.mus.sel { stroke: #8FB3F7; stroke-width: 2.2; }
+.anat-over { pointer-events: none; }
+.muscle-legend i { background: #5A4752; }
+.muscle-legend i.l1 { background: #2E7A57; }
+.muscle-legend i.l2 { background: #36A06D; }
+.muscle-legend i.l3 { background: #4CCB8A; }
+.anat-sil { fill: #231F2B; stroke: #0F1218; stroke-width: 1.2; }

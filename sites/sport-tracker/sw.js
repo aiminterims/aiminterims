@@ -4,8 +4,8 @@
 // uses {cache:"no-store"} to bypass the browser's own HTTP cache too, not just
 // this Cache Storage — otherwise a precache or a "fresh" fetch could silently
 // pick up an old disk-cached response and the page would never actually update.
-const CACHE = "sport-tracker-v19";
-const FILES = ["./", "./index.html", "./anatomy.js", "./app.js", "./sets.js", "./plan.js", "./dash.js", "./voice.js", "./styles.css", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/shortcut-96.png"];
+const CACHE = "sport-tracker-v20";
+const FILES = ["./", "./index.html", "./anatomy.js", "./app.js", "./sets.js", "./plan.js", "./dash.js", "./voice.js", "./camera.js", "./styles.css", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/shortcut-96.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -20,7 +20,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => k !== CACHE && k !== "sport-vendor-v1").map((k) => caches.delete(k)));
       await self.clients.claim();
     })()
   );
@@ -28,6 +28,19 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // Large, versioned pose-model files: cache first (downloaded once, then offline).
+  if (event.request.url.includes("/vendor/")) {
+    event.respondWith(
+      caches.open("sport-vendor-v1").then(async (c) => {
+        const hit = await c.match(event.request);
+        if (hit) return hit;
+        const res = await fetch(event.request);
+        if (res.ok) c.put(event.request, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
   event.respondWith(
     (async () => {
       try {

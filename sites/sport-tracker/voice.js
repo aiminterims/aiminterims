@@ -188,6 +188,10 @@ function parse(raw) {
   const isQ = QUESTION.test(t) || / (сколько|какой у меня|какая у меня) /.test(t);
 
   if (has(t, / (что ты умеешь|помощь|помоги|команды|что можно сказать|что сказать) /)) return { intent: "help" };
+  if (has(t, / (камер[а-я]*|считай|посчитай|проверь технику|проверь мою технику|следи за техникой) /)) {
+    const ex = has(t, / отжиман[а-я]* /) ? "pushup" : has(t, / выпад[а-я]* /) ? "lunge" : has(t, / (бицепс[а-я]*|сгибани[а-я]*) /) ? "curl" : has(t, / (звездочк[а-я]*|прыжк[а-я]*|джампинг) /) ? "jacks" : has(t, / планк[а-я]* /) ? "plank" : "squat";
+    return { intent: "camera", ex };
+  }
   if (has(t, / (разминк[а-я]*) /)) return { intent: "warmup" };
   if (has(t, / (заминк[а-я]*) /)) return { intent: "cooldown" };
   if (has(t, / (готовност[а-я]*|восстановил[а-я]*|восстановлени[а-я]*|можно ли (сегодня )?тренироваться|перетренир[а-я]*) /)) return { intent: "readiness" };
@@ -604,6 +608,7 @@ function act(p) {
       const L = levelInfo();
       return { text: `${L.rank}, уровень ${L.L}. ${L.xp} очков опыта, до следующего уровня ${L.need - L.into}.` };
     }
+    case "camera": { closeVoice(true); openCamera(p.ex); return { text: null }; }
     case "warmup": { closeVoice(true); startGuided("Разминка", warmupSteps()); return { text: null }; }
     case "cooldown": { closeVoice(true); startGuided("Заминка", COOLDOWN); return { text: null }; }
 
@@ -632,6 +637,7 @@ const vp = vb.querySelector(".voice-panel");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, gotFinal = false;
 const EXAMPLES = [
+  "Считай приседания",
   "Что сегодня по плану?",
   "Сон 4, самочувствие 5",
   "Запусти разминку",

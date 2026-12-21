@@ -121,12 +121,10 @@
 
   <section class="panel" id="body-panel">
     <div class="panel-head">
-      <div class="seg" id="body-seg">
-        <button type="button" data-metric="weight" class="on">Вес</button>
-        <button type="button" data-metric="waist">Талия</button>
-      </div>
+      <span class="panel-title">Замеры</span>
       <button type="button" class="link-btn" id="body-add">Записать</button>
     </div>
+    <div class="seg" id="body-seg"></div>
     <div class="body-now">
       <span class="body-value" id="body-value">—</span>
       <span class="body-delta" id="body-delta"></span>
@@ -179,10 +177,9 @@
     <h2>Замеры</h2>
     <div class="form-grid">
       <label>Дата<input type="date" id="body-date" /></label>
-      <label>Вес, кг<input type="number" id="body-weight" inputmode="decimal" step="0.1" min="20" max="300" placeholder="82,4" /></label>
-      <label>Талия, см<input type="number" id="body-waist" inputmode="decimal" step="0.5" min="30" max="250" placeholder="88" /></label>
     </div>
-    <p class="form-error" id="body-error" hidden>Укажите вес или талию</p>
+    <div class="form-grid fields" id="body-fields"></div>
+    <p class="form-error" id="body-error" hidden>Заполните хотя бы один замер</p>
     <button class="settings-close" id="body-save">Сохранить</button>
     <button class="ghost-btn" id="body-cancel">Отмена</button>
   </div>

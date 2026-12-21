@@ -217,7 +217,37 @@ function renderWeeksChart() {
 
 // --- body measurements ---
 let bodyMetric = "weight";
-const UNIT = { weight: "кг", waist: "см" };
+const METRICS = [
+  { id: "weight", name: "Вес", unit: "кг", step: 0.1, ph: "82,4" },
+  { id: "waist", name: "Талия", unit: "см", step: 0.5, ph: "88" },
+  { id: "chest", name: "Грудь", unit: "см", step: 0.5, ph: "102" },
+  { id: "biceps", name: "Бицепс", unit: "см", step: 0.5, ph: "36" },
+  { id: "thigh", name: "Бедро", unit: "см", step: 0.5, ph: "58" },
+  { id: "hips", name: "Таз", unit: "см", step: 0.5, ph: "100" },
+];
+const MET = Object.fromEntries(METRICS.map((m) => [m.id, m]));
+const UNIT = Object.fromEntries(METRICS.map((m) => [m.id, m.unit]));
+(function buildBodyUI() {
+  const seg = document.getElementById("body-seg");
+  seg.innerHTML = "";
+  METRICS.forEach((m, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.metric = m.id; b.textContent = m.name;
+    if (i === 0) b.className = "on";
+    seg.appendChild(b);
+  });
+  const grid = document.getElementById("body-fields");
+  grid.innerHTML = "";
+  METRICS.forEach((m) => {
+    const l = document.createElement("label");
+    l.textContent = `${m.name}, ${m.unit}`;
+    const inp = document.createElement("input");
+    Object.assign(inp, { type: "number", id: `body-${m.id}`, step: String(m.step), min: "1", max: "400", placeholder: m.ph });
+    inp.setAttribute("inputmode", "decimal");
+    l.appendChild(inp);
+    grid.appendChild(l);
+  });
+})();
 function renderBody() {
   const pts = body.filter((e) => e[bodyMetric] != null).sort((a, b) => a.date.localeCompare(b.date));
   const valEl = document.getElementById("body-value"), deltaEl = document.getElementById("body-delta");
@@ -226,7 +256,7 @@ function renderBody() {
   deltaEl.className = "body-delta";
   if (!pts.length) {
     valEl.textContent = "—";
-    deltaEl.textContent = bodyMetric === "weight" ? "вес ещё не записан" : "талия ещё не записана";
+    deltaEl.textContent = "ещё нет замеров";
   } else {
     const last = pts[pts.length - 1];
     valEl.textContent = `${fmt1(last[bodyMetric])} ${UNIT[bodyMetric]}`;
@@ -283,8 +313,7 @@ function renderBody() {
     const when = document.createElement("span"); when.className = "when"; when.textContent = shortDate(e.date);
     const vals = document.createElement("span"); vals.className = "vals";
     const parts = [];
-    if (e.weight != null) parts.push(`${fmt1(e.weight)} кг`);
-    if (e.waist != null) parts.push(`талия ${fmt1(e.waist)} см`);
+    METRICS.forEach((m) => { if (e[m.id] != null) parts.push(m.id === "weight" ? `${fmt1(e.weight)} кг` : `${m.name.toLowerCase()} ${fmt1(e[m.id])}`); });
     const b = document.createElement("b"); b.textContent = parts.join(" · ");
     vals.appendChild(b);
     const del = document.createElement("button");
@@ -320,8 +349,7 @@ function openBody() {
   hideToast();
   document.getElementById("body-date").value = todayKey;
   const existing = body.find((e) => e.date === todayKey);
-  document.getElementById("body-weight").value = existing?.weight ?? "";
-  document.getElementById("body-waist").value = existing?.waist ?? "";
+  METRICS.forEach((m) => { document.getElementById(`body-${m.id}`).value = existing?.[m.id] ?? ""; });
   document.getElementById("body-error").hidden = true;
   document.getElementById("body-backdrop").hidden = false;
 }
@@ -336,13 +364,13 @@ const num = (id) => {
 };
 document.getElementById("body-save").addEventListener("click", () => {
   const date = document.getElementById("body-date").value || todayKey;
-  const weight = num("body-weight"), waist = num("body-waist");
-  if (weight == null && waist == null) { document.getElementById("body-error").hidden = false; return; }
+  const vals = Object.fromEntries(METRICS.map((m) => [m.id, num(`body-${m.id}`)]));
+  if (METRICS.every((m) => vals[m.id] == null)) { document.getElementById("body-error").hidden = false; return; }
   const prev = body.map((e) => ({ ...e }));
   const entry = body.find((e) => e.date === date);
-  if (entry) { entry.weight = weight ?? entry.weight ?? null; entry.waist = waist ?? entry.waist ?? null; }
-  else body.push({ date, weight, waist });
-  body = body.map((e) => { const o = { date: e.date }; if (e.weight != null) o.weight = e.weight; if (e.waist != null) o.waist = e.waist; return o; });
+  if (entry) METRICS.forEach((m) => { if (vals[m.id] != null) entry[m.id] = vals[m.id]; });
+  else body.push({ date, ...vals });
+  body = body.map((e) => { const o = { date: e.date }; METRICS.forEach((m) => { if (e[m.id] != null) o[m.id] = e[m.id]; }); return o; });
   saveBody();
   closeBody();
   render();

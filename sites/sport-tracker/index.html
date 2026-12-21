@@ -438,9 +438,33 @@
       <div class="exs-next" id="exs-next">—</div>
       <div class="hint" id="exs-why"></div>
     </div>
+    <button type="button" class="ghost-btn exs-3d" id="exs-3d">Как выполнять — 3D</button>
     <button type="button" class="settings-close" id="exs-log">Записать подходы сегодня</button>
     <div class="field-label hist-label">История</div>
     <div id="exs-history"></div>
+  </div>
+</div>
+
+<div class="settings-backdrop" id="ex3d-backdrop" hidden>
+  <div class="settings-panel ex3d-panel">
+    <div class="voice-head">
+      <h2 id="ex3d-title">Упражнение</h2>
+      <button type="button" class="icon-btn" id="ex3d-close" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="ex3d-stage-wrap">
+      <div class="ex3d-stage" id="ex3d-stage"></div>
+      <div class="ex3d-loading" id="ex3d-loading">Загружаю 3D…</div>
+      <div class="ex3d-tip">Поверните пальцем</div>
+    </div>
+    <div class="ex3d-muscles" id="ex3d-muscles"></div>
+    <ol class="ex3d-cues" id="ex3d-cues"></ol>
+    <div class="ex3d-btns">
+      <button type="button" class="ghost-btn" id="ex3d-slow">Медленно</button>
+      <button type="button" class="ghost-btn" id="ex3d-say">Озвучить</button>
+    </div>
+    <button type="button" class="settings-close" id="ex3d-log">Мои подходы и веса</button>
   </div>
 </div>
 
@@ -526,5 +550,6 @@
 <script src="./dash.js"></script>
 <script src="./voice.js"></script>
 <script src="./camera.js"></script>
+<script src="./ex3dui.js"></script>
 </body>
 </html>

@@ -172,7 +172,7 @@ function renderToday() {
   const pl = hh("div", "today-plan");
   if (ps) {
     pl.append(hh("div", "field-label", `По плану · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""} · неделя ${ps.info.week + 1}`), hh("div", "dp-title", ps.title));
-    sessionLines(ps).forEach((l) => pl.appendChild(hh("div", "dp-line", l)));
+    (typeof sessionRows === "function" ? sessionRows(ps) : sessionLines(ps).map((l) => hh("div", "dp-line", l))).forEach((n) => pl.appendChild(n));
     if (r.score < 40 && !ps.run) pl.appendChild(hh("div", "plan-adjust", "Готовность низкая: снизьте веса на 10–15% или замените на лёгкую тренировку."));
   } else if (plan && isPlanDay(todayKey) === false && planWeek(todayKey)) pl.append(hh("div", "dp-title", "По плану — день отдыха"), hh("div", "dp-line", "Прогулка, растяжка или полный отдых"));
   else if (!plan) { pl.append(hh("div", "dp-line", "Плана на год пока нет.")); }

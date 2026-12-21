@@ -1177,3 +1177,24 @@ body { padding-bottom: 170px; }
 .cam-controls .ghost-btn:disabled { opacity: 0.4; }
 .cam-privacy { text-align: center; margin: 10px 0 0; }
 .cam-cta { margin-top: 8px; border-color: rgba(76, 203, 138, 0.45); color: #4CCB8A; }
+
+/* 3D exercise demo */
+.ex3d-panel { padding-bottom: 18px; }
+.ex3d-stage-wrap { position: relative; height: min(52vh, 360px); border-radius: 14px; background: radial-gradient(120% 90% at 50% 30%, #222838 0%, #151922 70%); border: 1px solid var(--border); overflow: hidden; }
+.ex3d-stage, .ex3d-stage canvas { width: 100%; height: 100%; display: block; }
+.ex3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-dim); font-size: 13px; }
+.ex3d-loading[hidden] { display: none; }
+.ex3d-tip { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: var(--ink-dim); opacity: .8; pointer-events: none; }
+.ex3d-muscles { margin: 10px 0 4px; font-size: 13px; color: var(--ink-dim); }
+.ex3d-muscles b { color: var(--done); font-weight: 600; }
+.ex3d-cues { margin: 6px 0 12px; padding-left: 20px; font-size: 13.5px; line-height: 1.5; }
+.ex3d-cues li { margin: 3px 0; }
+.ex3d-btns { display: flex; gap: 8px; margin-bottom: 10px; }
+.ex3d-btns .ghost-btn { flex: 1; }
+.dp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.dp-row span { min-width: 0; }
+.demo-btn { flex: none; border: 1px solid var(--border); background: var(--surface-2); color: var(--accent); font: 600 11px/1 inherit; padding: 5px 8px; border-radius: 8px; cursor: pointer; }
+.demo-btn:active { transform: scale(.96); }
+.demo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.demo-chip { font-size: 12px; }
+.exs-3d { width: 100%; margin: 10px 0 0; }

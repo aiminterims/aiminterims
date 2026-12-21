@@ -332,6 +332,18 @@ function renderPlan() {
   cp.appendChild(cmpBtn);
   root.appendChild(cp);
 
+  // technique in 3D for every exercise of the program
+  const tplNow = TPL_BY_ID[plan.template];
+  const exIds = tplNow ? [...new Set(tplNow.sessions.flatMap((x) => x.items || []))].filter((id) => typeof has3D === "function" && has3D(id)) : [];
+  if (exIds.length) {
+    const tq = h("section", "panel");
+    const th = h("div", "panel-head"); th.append(h("span", "panel-title", "Техника в 3D")); tq.appendChild(th);
+    tq.appendChild(h("div", "hint", "Как выполняется каждое упражнение программы"));
+    const wrap = h("div", "demo-chips");
+    exIds.forEach((id) => { const c = h("button", "chip demo-chip", exInfo(id).name); c.type = "button"; c.addEventListener("click", () => open3DDemo(id)); wrap.appendChild(c); });
+    tq.appendChild(wrap);
+    root.appendChild(tq);
+  }
   // actions
   const act = h("section", "panel plan-actions");
   const b1 = h("button", "ghost-btn", "Разминка"); b1.type = "button"; b1.addEventListener("click", () => startGuided("Разминка", warmupSteps()));
@@ -397,7 +409,7 @@ function renderDayPlan() {
   if (!ps) { box.hidden = true; return; }
   box.hidden = false;
   box.append(h("div", "field-label", `По плану · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""}`), h("div", "dp-title", ps.title));
-  sessionLines(ps).forEach((l) => box.appendChild(h("div", "dp-line", l)));
+  (typeof sessionRows === "function" ? sessionRows(ps) : sessionLines(ps).map((l) => h("div", "dp-line", l))).forEach((n) => box.appendChild(n));
   const b = h("button", "ghost-btn dp-go", done[dayKey] ? "Добавить подходы по плану" : "Выполнено по плану"); b.type = "button";
   b.addEventListener("click", () => { const k = dayKey; executePlan(k); dayDraft.done = true; if (!dayDraft.type && details[k]?.type) dayDraft.type = details[k].type; renderDaySheet(); renderDaySets(); renderDayPlan(); });
   box.appendChild(b);

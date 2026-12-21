@@ -8,12 +8,12 @@
 <link rel="manifest" href="./manifest.json" />
 <link rel="icon" href="./icons/icon-192.png" />
 <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-<meta name="theme-color" content="#22242b" />
+<meta name="theme-color" content="#10131A" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -29,7 +29,7 @@
     <div class="stat-tile" id="month-tile">
       <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
         <circle class="ring-track" cx="50" cy="50" r="42"/>
-        <circle class="ring-value" id="month-ring" cx="50" cy="50" r="42"/>
+        <circle class="ring-value ring-month" id="month-ring" cx="50" cy="50" r="42"/>
       </svg>
       <div class="tile-text">
         <div class="value" id="month-percent">0%</div>
@@ -39,12 +39,26 @@
     <div class="stat-tile" id="year-tile">
       <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
         <circle class="ring-track" cx="50" cy="50" r="42"/>
-        <circle class="ring-value" id="year-ring" cx="50" cy="50" r="42"/>
+        <circle class="ring-value ring-year" id="year-ring" cx="50" cy="50" r="42"/>
       </svg>
       <div class="tile-text">
         <div class="value" id="year-percent">0%</div>
         <div class="label">за год</div>
       </div>
+    </div>
+  </div>
+
+  <div class="streak-row">
+    <div class="streak-item">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 3-2 4-2 7a3 3 0 0 0 6 0c1.2 1 2 2.8 2 4.5A6.5 6.5 0 1 1 7 10c0-2 1-3.2 2-4-.3 1.3.3 2 1 2 1 0 1-1.6 1-2.6C11 4 11.3 3 12 2Z"/></svg>
+      <span class="streak-value" id="streak-current">0</span>
+      <span class="streak-label">подряд</span>
+    </div>
+    <div class="streak-divider"></div>
+    <div class="streak-item">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v3a4 4 0 0 1-8 0V4Z"/><path d="M8 5H5.5A1.5 1.5 0 0 0 4 6.5 3.5 3.5 0 0 0 7.5 10H8"/><path d="M16 5h2.5A1.5 1.5 0 0 1 20 6.5 3.5 3.5 0 0 1 16.5 10H16"/><path d="M12 11v4"/><path d="M9 19.5c0-1.5 1.3-2 3-2s3 .5 3 2"/><path d="M8 20h8"/></svg>
+      <span class="streak-value" id="streak-best">0</span>
+      <span class="streak-label">лучшая серия</span>
     </div>
   </div>
 
@@ -79,6 +93,7 @@
       <button type="button" class="month-title" id="month-title">Месяц</button>
       <input type="month" class="month-picker-input" id="month-picker" aria-label="Выбрать месяц и год" />
     </div>
+    <button type="button" class="today-btn" id="today-btn" hidden>Сегодня</button>
     <button id="next-month" aria-label="Следующий месяц">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
     </button>
@@ -94,15 +109,14 @@
   <div class="settings-panel">
     <h2>Фон приложения</h2>
     <div class="swatches" id="bg-swatches">
-      <div class="swatch none" data-value="" title="Прозрачный"></div>
-      <div class="swatch" data-value="#121212" style="background:#121212" title="Чёрный"></div>
-      <div class="swatch" data-value="#1B2A4A" style="background:#1B2A4A" title="Тёмно-синий"></div>
-      <div class="swatch" data-value="#2E1620" style="background:#2E1620" title="Тёмно-бордовый"></div>
-      <div class="swatch" data-value="#14301F" style="background:#14301F" title="Тёмно-зелёный"></div>
-      <div class="swatch" data-value="#FFD3BF" style="background:#FFD3BF" title="Персиковый"></div>
+      <div class="swatch" data-value="#10131A" style="background:#10131A" title="Графит (по умолчанию)"></div>
+      <div class="swatch" data-value="#15202B" style="background:#15202B" title="Полночный синий"></div>
+      <div class="swatch" data-value="#171D17" style="background:#171D17" title="Тёмно-зелёный"></div>
+      <div class="swatch" data-value="#1B1716" style="background:#1B1716" title="Тёплый уголь"></div>
+      <div class="swatch" data-value="#000000" style="background:#000000" title="Чёрный"></div>
     </div>
     <div class="custom-color-row">
-      <input type="color" id="bg-custom" value="#121212" />
+      <input type="color" id="bg-custom" value="#10131A" />
       <span>Свой цвет</span>
     </div>
     <button class="settings-close" id="close-settings">Готово</button>

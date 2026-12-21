@@ -1,5 +1,7 @@
-// Minimal offline cache: works without any server or account once installed.
-const CACHE = "sport-tracker-v2";
+// Offline cache that still always prefers the network when it's available,
+// so a new version shows up the moment the app is opened online — instead of
+// serving a stale cached copy forever (that was the old bug).
+const CACHE = "sport-tracker-v3";
 const FILES = ["./", "./index.html", "./app.js", "./styles.css", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -9,13 +11,27 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await self.clients.claim();
+    })()
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request).catch(() => caches.match("./index.html")))
+    (async () => {
+      try {
+        const fresh = await fetch(event.request);
+        const cache = await caches.open(CACHE);
+        cache.put(event.request, fresh.clone());
+        return fresh;
+      } catch (err) {
+        const cached = await caches.match(event.request);
+        return cached || caches.match("./index.html");
+      }
+    })()
   );
 });

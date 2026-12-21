@@ -26,7 +26,7 @@ const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).pad
 
 // --- background setting ---
 function applyBg(value) {
-  document.body.style.background = value || "transparent";
+  document.body.style.background = value || "";
 }
 function loadBg() {
   const v = localStorage.getItem(LS_BG) || "";
@@ -34,6 +34,34 @@ function loadBg() {
   return v;
 }
 let currentBg = loadBg();
+
+function dateFromKey(k) {
+  const [y, m, d] = k.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function computeStreaks(doneMap) {
+  const MS_DAY = 86400000;
+  let current = 0;
+  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!doneMap[key(cursor.getFullYear(), cursor.getMonth(), cursor.getDate())]) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (doneMap[key(cursor.getFullYear(), cursor.getMonth(), cursor.getDate())]) {
+    current++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  const doneDays = Object.keys(doneMap).filter((k) => doneMap[k]).sort();
+  let best = 0, run = 0, prev = null;
+  for (const k of doneDays) {
+    const d = dateFromKey(k);
+    run = prev && Math.round((d - prev) / MS_DAY) === 1 ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = d;
+  }
+  return { current, best: Math.max(best, current) };
+}
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
 function setRing(id, percent) {
@@ -73,6 +101,12 @@ function render() {
   document.getElementById("month-goal-dec").disabled = monthlyGoal <= 1;
   document.getElementById("month-goal-inc").disabled = monthlyGoal >= total;
   document.getElementById("year-goal-dec").disabled = yearlyGoal <= 1;
+
+  const streaks = computeStreaks(done);
+  document.getElementById("streak-current").textContent = streaks.current;
+  document.getElementById("streak-best").textContent = streaks.best;
+
+  document.getElementById("today-btn").hidden = isCurrentMonth;
 
   const dowRow = document.getElementById("dow-row");
   dowRow.innerHTML = "";
@@ -135,6 +169,9 @@ document.getElementById("next-month").addEventListener("click", () => {
   let m = viewMonth + 1, y = viewYear;
   if (m > 11) { m = 0; y++; }
   goToMonth(y, m);
+});
+document.getElementById("today-btn").addEventListener("click", () => {
+  goToMonth(today.getFullYear(), today.getMonth());
 });
 
 // Tapping the month title opens the native month/year picker (overlaid input[type=month]).
@@ -210,6 +247,24 @@ render();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").then((reg) => {
+      // Force an immediate check for a new sw.js every time the app is opened
+      // or brought back to the foreground — this bypasses the browser's normal
+      // once-a-day throttle on checking for service worker updates.
+      reg.update().catch(() => {});
+      setInterval(() => reg.update().catch(() => {}), 60 * 1000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => {});
+      });
+    }).catch(() => {});
+
+    // When the new service worker takes control (after skipWaiting), reload
+    // once so the page itself picks up the new HTML/CSS/JS straight away.
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
   });
 }

@@ -576,3 +576,26 @@ body {
   padding: 4px 2px;
 }
 .toast-action[hidden] { display: none; }
+
+/* goals live in the settings sheet */
+.settings-panel .goal-rows { margin-bottom: 22px; }
+.settings-panel .goal-row { background: var(--surface-2); }
+.settings-panel .stepper { background: var(--surface); }
+.settings-panel { max-height: 90vh; overflow-y: auto; }
+
+/* compact first screen so the whole month fits on a phone */
+body { padding: 14px 14px 40px; }
+.top-row { margin-bottom: 12px; }
+.stats-row { gap: 10px; margin-bottom: 10px; }
+.stat-tile { aspect-ratio: 1.75; }
+.stat-tile .ring { inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+.stat-tile .value { font-size: 21px; }
+.stat-tile .label { font-size: 10.5px; margin-top: 3px; }
+.streak-row { padding: 9px 14px; margin-bottom: 10px; }
+.week-card { padding: 10px 14px 11px; margin-bottom: 12px; }
+.week-card .panel-head { margin-bottom: 8px; }
+.week-day { gap: 3px; }
+.week-dot { width: 18px; height: 18px; }
+.month-nav { margin-bottom: 8px; }
+.dow-row { margin-bottom: 6px; }
+.grid { gap: 5px; }

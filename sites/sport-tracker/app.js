@@ -51,6 +51,439 @@ function plural(n, forms) {
   return forms[2];
 }
 
+const fmt1 = (v) => Number(v).toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+function loadJSON(k, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fallback; } catch { return fallback; }
+}
+
+// --- workout types & per-day details ---
+const LS_DETAILS = "sport.details";
+const LS_BODY = "sport.body";
+const LS_REMIND = "sport.remind";
+const TYPES = [
+  { id: "run", name: "Бег", color: "#5B8DEF" },
+  { id: "gym", name: "Зал", color: "#D9A05B" },
+  { id: "bike", name: "Велосипед", color: "#45B8A6" },
+  { id: "swim", name: "Плавание", color: "#8C7CE6" },
+  { id: "yoga", name: "Йога", color: "#D97FA6" },
+  { id: "walk", name: "Ходьба", color: "#9DB36B" },
+  { id: "other", name: "Другое", color: "#8B93A3" },
+];
+const TYPE_BY_ID = Object.fromEntries(TYPES.map((t) => [t.id, t]));
+let details = loadJSON(LS_DETAILS, {});
+let body = loadJSON(LS_BODY, []);
+let remind = loadJSON(LS_REMIND, { day: 0, time: "08:00" });
+const saveDetails = () => localStorage.setItem(LS_DETAILS, JSON.stringify(details));
+const saveBody = () => localStorage.setItem(LS_BODY, JSON.stringify(body));
+
+// Short tap toggles the day; a long press (~0.45 s) opens the day sheet.
+function attachDayPress(btn, k) {
+  let timer = null, long = false, sx = 0, sy = 0;
+  const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  btn.addEventListener("pointerdown", (e) => {
+    long = false; sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => { long = true; timer = null; openDay(k); }, 450);
+  });
+  btn.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) cancel(); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, cancel));
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  btn.addEventListener("click", () => {
+    if (long) { long = false; return; }
+    setDay(k, !done[k]);
+  });
+}
+
+let dayKey = null, dayDraft = null;
+function openDay(k) {
+  hideToast();
+  dayKey = k;
+  dayDraft = { done: !!done[k], type: details[k]?.type || "" };
+  const t = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(dateFromKey(k));
+  document.getElementById("day-title").textContent = t.charAt(0).toUpperCase() + t.slice(1);
+  document.getElementById("day-note").value = details[k]?.note || "";
+  renderDaySheet();
+  document.getElementById("day-backdrop").hidden = false;
+}
+function renderDaySheet() {
+  document.getElementById("day-done").setAttribute("aria-pressed", String(dayDraft.done));
+  const wrap = document.getElementById("day-types");
+  wrap.innerHTML = "";
+  TYPES.forEach((t) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (dayDraft.type === t.id ? " on" : "");
+    b.setAttribute("aria-pressed", String(dayDraft.type === t.id));
+    const dot = document.createElement("i");
+    dot.style.background = t.color;
+    b.append(dot, t.name);
+    b.addEventListener("click", () => {
+      dayDraft.type = dayDraft.type === t.id ? "" : t.id;
+      if (dayDraft.type) dayDraft.done = true;
+      renderDaySheet();
+    });
+    wrap.appendChild(b);
+  });
+}
+function closeDay() { document.getElementById("day-backdrop").hidden = true; dayKey = null; }
+document.getElementById("day-done").addEventListener("click", () => { dayDraft.done = !dayDraft.done; renderDaySheet(); });
+document.getElementById("day-backdrop").addEventListener("click", (e) => { if (e.target.id === "day-backdrop") closeDay(); });
+document.getElementById("day-save").addEventListener("click", () => {
+  const k = dayKey;
+  if (!k) return;
+  const note = document.getElementById("day-note").value.trim();
+  const prevDet = details[k] ? { ...details[k] } : null;
+  const next = {};
+  if (dayDraft.type) next.type = dayDraft.type;
+  if (note) next.note = note;
+  if (Object.keys(next).length) details[k] = next; else delete details[k];
+  saveDetails();
+  const restore = () => { if (prevDet) details[k] = prevDet; else delete details[k]; saveDetails(); };
+  closeDay();
+  if (!!done[k] !== dayDraft.done) setDay(k, dayDraft.done, { extraUndo: restore });
+  else { render(); showToast(`${k === todayKey ? "Сегодня" : shortDate(k)}: сохранено`, () => { restore(); render(); }); }
+});
+
+function renderTypeBreakdown() {
+  const prefix = key(viewYear, viewMonth, 1).slice(0, 8);
+  const counts = {};
+  let untyped = 0;
+  doneKeys().filter((k) => k.startsWith(prefix)).forEach((k) => {
+    const t = details[k]?.type;
+    if (t) counts[t] = (counts[t] || 0) + 1; else untyped++;
+  });
+  const wrap = document.getElementById("type-breakdown");
+  wrap.innerHTML = "";
+  const typed = TYPES.filter((t) => counts[t.id]);
+  if (!typed.length) return;
+  typed.sort((a, b) => counts[b.id] - counts[a.id]).forEach((t) => {
+    const s = document.createElement("span");
+    const i = document.createElement("i"); i.style.background = t.color;
+    const b = document.createElement("b"); b.textContent = counts[t.id];
+    s.append(i, `${t.name} `, b);
+    wrap.appendChild(s);
+  });
+  if (untyped) {
+    const s = document.createElement("span");
+    s.textContent = `без вида ${untyped}`;
+    wrap.appendChild(s);
+  }
+}
+
+// --- charts (plain SVG) ---
+const SVG_NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, text) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const a in attrs) n.setAttribute(a, attrs[a]);
+  if (text != null) n.textContent = text;
+  return n;
+}
+function renderWeeksChart() {
+  const W = 340, H = 120, padB = 16, padT = 14;
+  const thisMon = mondayOf(today);
+  const weeks = [];
+  for (let i = 11; i >= 0; i--) {
+    const m = new Date(thisMon); m.setDate(thisMon.getDate() - i * 7);
+    let n = 0;
+    for (let j = 0; j < 7; j++) { const d = new Date(m); d.setDate(m.getDate() + j); if (done[keyOf(d)]) n++; }
+    weeks.push({ m, n });
+  }
+  const max = Math.max(7, ...weeks.map((w) => w.n));
+  const scale = (v) => (H - padB) - (v / max) * (H - padB - padT);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Тренировки за последние 12 недель: ${weeks.map((w) => w.n).join(", ")}` });
+  const slot = W / weeks.length, bw = slot * 0.56;
+  svg.appendChild(el("line", { x1: 0, x2: W, y1: H - padB, y2: H - padB, stroke: "#2B3140", "stroke-width": 1 }));
+  const gy = scale(weeklyGoal);
+  svg.appendChild(el("line", { x1: 0, x2: W, y1: gy, y2: gy, stroke: "#5B8DEF", "stroke-width": 1, "stroke-dasharray": "3 3", opacity: 0.7 }));
+  svg.appendChild(el("text", { x: W, y: gy - 3, "text-anchor": "end", fill: "#5B8DEF" }, `цель ${weeklyGoal}`));
+  weeks.forEach((w, i) => {
+    const x = i * slot + (slot - bw) / 2;
+    const y = scale(w.n);
+    const isNow = i === weeks.length - 1;
+    if (w.n > 0) {
+      svg.appendChild(el("rect", { x, y, width: bw, height: (H - padB) - y, rx: 3, fill: w.n >= weeklyGoal ? "#3DA874" : "#3A6F58", opacity: isNow ? 1 : 0.9 }));
+      svg.appendChild(el("text", { x: x + bw / 2, y: y - 3, "text-anchor": "middle", fill: "#ECEEF2" }, w.n));
+    } else {
+      svg.appendChild(el("rect", { x, y: H - padB - 2, width: bw, height: 2, rx: 1, fill: "#2B3140" }));
+    }
+    if (i % 3 === 2 || isNow) {
+      const label = isNow ? "эта" : `${w.m.getDate()}.${String(w.m.getMonth() + 1).padStart(2, "0")}`;
+      svg.appendChild(el("text", { x: x + bw / 2, y: H - 3, "text-anchor": "middle", fill: isNow ? "#5B8DEF" : undefined }, label));
+    }
+  });
+  const box = document.getElementById("weeks-chart");
+  box.innerHTML = "";
+  box.appendChild(svg);
+}
+
+// --- body measurements ---
+let bodyMetric = "weight";
+const UNIT = { weight: "кг", waist: "см" };
+function renderBody() {
+  const pts = body.filter((e) => e[bodyMetric] != null).sort((a, b) => a.date.localeCompare(b.date));
+  const valEl = document.getElementById("body-value"), deltaEl = document.getElementById("body-delta");
+  const box = document.getElementById("body-chart");
+  box.innerHTML = "";
+  deltaEl.className = "body-delta";
+  if (!pts.length) {
+    valEl.textContent = "—";
+    deltaEl.textContent = bodyMetric === "weight" ? "вес ещё не записан" : "талия ещё не записана";
+  } else {
+    const last = pts[pts.length - 1];
+    valEl.textContent = `${fmt1(last[bodyMetric])} ${UNIT[bodyMetric]}`;
+    if (pts.length > 1) {
+      const lastD = dateFromKey(last.date);
+      const target = new Date(lastD); target.setDate(target.getDate() - 30);
+      let base = pts[0];
+      for (const p of pts) if (dateFromKey(p.date) <= target) base = p;
+      const diff = Math.round((last[bodyMetric] - base[bodyMetric]) * 10) / 10;
+      const days = Math.round((lastD - dateFromKey(base.date)) / MS_DAY);
+      const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
+      deltaEl.textContent = `${sign}${fmt1(Math.abs(diff))} ${UNIT[bodyMetric]} за ${days} ${plural(days, ["день", "дня", "дней"])}`;
+      if (diff < 0) deltaEl.classList.add("down");
+    } else {
+      deltaEl.textContent = shortDate(last.date);
+    }
+  }
+  if (pts.length >= 2) {
+    const W = 340, H = 130, padL = 30, padR = 8, padT = 10, padB = 18;
+    const t0 = dateFromKey(pts[0].date).getTime(), t1 = dateFromKey(pts[pts.length - 1].date).getTime();
+    const vals = pts.map((p) => p[bodyMetric]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const pad = Math.max(0.5, (hi - lo) * 0.15); lo -= pad; hi += pad;
+    const X = (t) => padL + (t1 === t0 ? (W - padL - padR) / 2 : ((t - t0) / (t1 - t0)) * (W - padL - padR));
+    const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `График: ${pts.map((p) => fmt1(p[bodyMetric])).join(", ")} ${UNIT[bodyMetric]}` });
+    [hi - pad, lo + pad].forEach((v) => {
+      svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: Y(v), y2: Y(v), stroke: "#2B3140", "stroke-width": 1 }));
+      svg.appendChild(el("text", { x: padL - 5, y: Y(v) + 3, "text-anchor": "end" }, fmt1(v)));
+    });
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${X(dateFromKey(p.date).getTime()).toFixed(1)},${Y(p[bodyMetric]).toFixed(1)}`).join(" ");
+    const area = `${d} L${X(t1).toFixed(1)},${H - padB} L${X(t0).toFixed(1)},${H - padB} Z`;
+    svg.appendChild(el("path", { d: area, fill: "#5B8DEF", opacity: 0.1 }));
+    svg.appendChild(el("path", { d, fill: "none", stroke: "#5B8DEF", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    pts.forEach((p, i) => {
+      const last = i === pts.length - 1;
+      svg.appendChild(el("circle", { cx: X(dateFromKey(p.date).getTime()), cy: Y(p[bodyMetric]), r: last ? 4 : 2.5, fill: last ? "#ECEEF2" : "#5B8DEF" }));
+    });
+    svg.appendChild(el("text", { x: padL, y: H - 3, "text-anchor": "start" }, shortDate(pts[0].date)));
+    svg.appendChild(el("text", { x: W - padR, y: H - 3, "text-anchor": "end" }, shortDate(pts[pts.length - 1].date)));
+    box.appendChild(svg);
+  } else {
+    const p = document.createElement("div");
+    p.className = "chart-empty";
+    p.textContent = "График появится после двух замеров";
+    box.appendChild(p);
+  }
+
+  const list = document.getElementById("body-list");
+  list.innerHTML = "";
+  [...body].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).forEach((e) => {
+    const row = document.createElement("div");
+    row.className = "body-row";
+    const when = document.createElement("span"); when.className = "when"; when.textContent = shortDate(e.date);
+    const vals = document.createElement("span"); vals.className = "vals";
+    const parts = [];
+    if (e.weight != null) parts.push(`${fmt1(e.weight)} кг`);
+    if (e.waist != null) parts.push(`талия ${fmt1(e.waist)} см`);
+    const b = document.createElement("b"); b.textContent = parts.join(" · ");
+    vals.appendChild(b);
+    const del = document.createElement("button");
+    del.type = "button"; del.textContent = "×"; del.setAttribute("aria-label", `Удалить замер ${shortDate(e.date)}`);
+    del.addEventListener("click", () => {
+      const idx = body.indexOf(e);
+      body.splice(idx, 1); saveBody(); render();
+      showToast("Замер удалён", () => { body.splice(idx, 0, e); saveBody(); render(); });
+    });
+    row.append(when, vals, del);
+    list.appendChild(row);
+  });
+
+  // weekly reminder banner
+  const banner = document.getElementById("body-banner");
+  const lastAny = [...body].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const since = lastAny ? Math.round((dateFromKey(todayKey) - dateFromKey(lastAny.date)) / MS_DAY) : null;
+  if (since !== null && since >= 7) {
+    banner.hidden = false;
+    document.getElementById("body-banner-text").textContent = `Пора записать вес: прошло ${since} ${plural(since, ["день", "дня", "дней"])}`;
+  } else {
+    banner.hidden = true;
+  }
+}
+document.getElementById("body-seg").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  bodyMetric = b.dataset.metric;
+  document.querySelectorAll("#body-seg button").forEach((x) => x.classList.toggle("on", x === b));
+  renderBody();
+});
+function openBody() {
+  hideToast();
+  document.getElementById("body-date").value = todayKey;
+  const existing = body.find((e) => e.date === todayKey);
+  document.getElementById("body-weight").value = existing?.weight ?? "";
+  document.getElementById("body-waist").value = existing?.waist ?? "";
+  document.getElementById("body-error").hidden = true;
+  document.getElementById("body-backdrop").hidden = false;
+}
+const closeBody = () => { document.getElementById("body-backdrop").hidden = true; };
+document.getElementById("body-add").addEventListener("click", openBody);
+document.getElementById("body-banner-btn").addEventListener("click", openBody);
+document.getElementById("body-cancel").addEventListener("click", closeBody);
+document.getElementById("body-backdrop").addEventListener("click", (e) => { if (e.target.id === "body-backdrop") closeBody(); });
+const num = (id) => {
+  const v = parseFloat(String(document.getElementById(id).value).replace(",", "."));
+  return Number.isFinite(v) && v > 0 ? Math.round(v * 10) / 10 : null;
+};
+document.getElementById("body-save").addEventListener("click", () => {
+  const date = document.getElementById("body-date").value || todayKey;
+  const weight = num("body-weight"), waist = num("body-waist");
+  if (weight == null && waist == null) { document.getElementById("body-error").hidden = false; return; }
+  const prev = body.map((e) => ({ ...e }));
+  const entry = body.find((e) => e.date === date);
+  if (entry) { entry.weight = weight ?? entry.weight ?? null; entry.waist = waist ?? entry.waist ?? null; }
+  else body.push({ date, weight, waist });
+  body = body.map((e) => { const o = { date: e.date }; if (e.weight != null) o.weight = e.weight; if (e.waist != null) o.waist = e.waist; return o; });
+  saveBody();
+  closeBody();
+  render();
+  showToast("Замер сохранён", () => { body = prev; saveBody(); render(); });
+});
+
+// --- weekly reminder via Google Calendar (works even when the app is closed) ---
+function gcalLink() {
+  const [hh, mm] = (remind.time || "08:00").split(":").map(Number);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hh, mm);
+  let add = (remind.day - dowOf(start) + 7) % 7;
+  if (add === 0 && start <= new Date()) add = 7;
+  start.setDate(start.getDate() + add);
+  const end = new Date(start.getTime() + 15 * 60000);
+  const f = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}00`;
+  const appUrl = location.origin + location.pathname;
+  const p = new URLSearchParams({
+    action: "TEMPLATE",
+    text: "Спорт: записать вес и замеры",
+    details: `Откройте приложение «Спорт» и запишите вес и талию: ${appUrl}`,
+    dates: `${f(start)}/${f(end)}`,
+    recur: "RRULE:FREQ=WEEKLY",
+    ctz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Moscow",
+  });
+  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+}
+function syncRemindUI() {
+  document.getElementById("remind-day").value = String(remind.day);
+  document.getElementById("remind-time").value = remind.time;
+  document.getElementById("remind-gcal").href = gcalLink();
+}
+document.getElementById("remind-day").addEventListener("change", (e) => { remind.day = Number(e.target.value); localStorage.setItem(LS_REMIND, JSON.stringify(remind)); syncRemindUI(); });
+document.getElementById("remind-time").addEventListener("change", (e) => { remind.time = e.target.value || "08:00"; localStorage.setItem(LS_REMIND, JSON.stringify(remind)); syncRemindUI(); });
+syncRemindUI();
+
+// --- stories image (1080×1920) with the month calendar and the AF logo ---
+const logoImg = new Image();
+logoImg.src = "./icons/icon-512.png";
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+async function makeStory() {
+  if (document.fonts?.ready) await document.fonts.ready;
+  if (!logoImg.complete) await new Promise((r) => { logoImg.onload = logoImg.onerror = r; });
+  const W = 1080, H = 1920, F = 'Inter, -apple-system, Roboto, "Segoe UI", sans-serif';
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = "#10131A"; x.fillRect(0, 0, W, H);
+
+  // logo + name
+  x.save(); roundRect(x, 72, 110, 112, 112, 28); x.clip(); x.drawImage(logoImg, 72, 110, 112, 112); x.restore();
+  x.fillStyle = "#ECEEF2"; x.font = `700 58px ${F}`; x.textBaseline = "middle";
+  x.fillText("Спорт", 212, 168);
+
+  // month title + subtitle
+  const total = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+  let cnt = 0;
+  for (let d = 1; d <= total; d++) if (done[key(viewYear, viewMonth, d)]) cnt++;
+  const title = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1)).replace(/\s*г\.?$/, "");
+  x.textBaseline = "alphabetic";
+  x.font = `700 92px ${F}`; x.fillStyle = "#ECEEF2";
+  x.fillText(title.charAt(0).toUpperCase() + title.slice(1), 72, 380);
+  x.font = `500 40px ${F}`; x.fillStyle = "#8B93A3";
+  x.fillText(`${cnt} ${plural(cnt, ["тренировка", "тренировки", "тренировок"])} из ${monthlyGoal}`, 72, 446);
+
+  // calendar grid
+  const cell = 120, gap = 16, left = (W - (7 * cell + 6 * gap)) / 2, top0 = 560;
+  x.font = `600 34px ${F}`; x.textAlign = "center";
+  DOW.forEach((d, i) => { x.fillStyle = i >= 5 ? "#8B93A3" : "#5B6373"; x.fillText(d, left + i * (cell + gap) + cell / 2, top0); });
+  const gridTop = top0 + 40;
+  let rows = 0;
+  for (let d = 1; d <= total; d++) {
+    const idx = firstDow + d - 1, col = idx % 7, row = Math.floor(idx / 7);
+    rows = row + 1;
+    const cx = left + col * (cell + gap), cy = gridTop + row * (cell + gap);
+    const k = key(viewYear, viewMonth, d), isDone = !!done[k], weekend = col >= 5;
+    const isToday = k === todayKey;
+    if (weekend) roundRect(x, cx + 4, cy + 4, cell - 8, cell - 8, 30);
+    else { x.beginPath(); x.arc(cx + cell / 2, cy + cell / 2, cell / 2 - 4, 0, Math.PI * 2); }
+    if (isDone) {
+      x.fillStyle = details[k]?.type ? (TYPE_BY_ID[details[k].type]?.color || "#3DA874") : "#3DA874";
+      x.fill();
+      x.strokeStyle = "#0E1510"; x.lineWidth = 9; x.lineCap = "round"; x.lineJoin = "round";
+      x.beginPath();
+      x.moveTo(cx + cell * 0.32, cy + cell * 0.52); x.lineTo(cx + cell * 0.45, cy + cell * 0.64); x.lineTo(cx + cell * 0.68, cy + cell * 0.38);
+      x.stroke();
+    } else {
+      x.fillStyle = weekend ? "#232834" : "#1A1E27"; x.fill();
+      x.strokeStyle = "#2B3140"; x.lineWidth = 3; x.stroke();
+      x.fillStyle = "#8B93A3"; x.font = `600 40px ${F}`; x.textBaseline = "middle";
+      x.fillText(String(d), cx + cell / 2, cy + cell / 2 + 2);
+      x.textBaseline = "alphabetic";
+    }
+    if (isToday) {
+      x.strokeStyle = "#5B8DEF"; x.lineWidth = 6;
+      if (weekend) roundRect(x, cx - 2, cy - 2, cell + 4, cell + 4, 34);
+      else { x.beginPath(); x.arc(cx + cell / 2, cy + cell / 2, cell / 2 + 1, 0, Math.PI * 2); }
+      x.stroke();
+    }
+  }
+
+  // stats row
+  const statsY = gridTop + rows * (cell + gap) + 110;
+  const pct = Math.round((cnt / monthlyGoal) * 100);
+  const run = longestRun(doneKeys().filter((k) => k.startsWith(key(viewYear, viewMonth, 1).slice(0, 8))));
+  const stats = [[String(cnt), plural(cnt, ["тренировка", "тренировки", "тренировок"])], [`${pct}%`, "цели месяца"], [String(run), "дней подряд"]];
+  stats.forEach(([v, l], i) => {
+    const sx = left + (i + 0.5) * ((W - 2 * left) / 3);
+    x.fillStyle = i === 1 ? "#5B8DEF" : "#ECEEF2"; x.font = `700 84px ${F}`;
+    x.fillText(v, sx, statsY);
+    x.fillStyle = "#8B93A3"; x.font = `500 32px ${F}`;
+    x.fillText(l, sx, statsY + 52);
+  });
+
+  x.fillStyle = "#5B6373"; x.font = `500 30px ${F}`;
+  x.fillText("AF · Спорт", W / 2, H - 90);
+  return new Promise((res) => c.toBlob(res, "image/png"));
+}
+document.getElementById("open-share").addEventListener("click", async () => {
+  try {
+    const blob = await makeStory();
+    const name = `sport-${viewYear}-${String(viewMonth + 1).padStart(2, "0")}.png`;
+    const file = new File([blob], name, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== "AbortError") throw e; }
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      showToast("Картинка сохранена в «Загрузки»");
+    }
+  } catch (e) {
+    showToast("Не получилось сделать картинку");
+  }
+});
+
 // --- background setting ---
 function applyBg(value) { document.body.style.background = value || ""; }
 let currentBg = localStorage.getItem(LS_BG) || "";
@@ -142,7 +575,7 @@ function shortDate(k) {
   return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
 }
 
-function setDay(k, value, { quiet = false } = {}) {
+function setDay(k, value, { quiet = false, extraUndo = null } = {}) {
   const before = unlockedIds();
   const was = !!done[k];
   if (value) done[k] = true; else delete done[k];
@@ -150,7 +583,7 @@ function setDay(k, value, { quiet = false } = {}) {
   render();
   if (quiet) return;
   const fresh = [...unlockedIds()].filter((id) => !before.has(id));
-  const undo = () => { if (was) done[k] = true; else delete done[k]; saveDone(done); render(); };
+  const undo = () => { if (was) done[k] = true; else delete done[k]; if (extraUndo) extraUndo(); saveDone(done); render(); };
   if (fresh.length) {
     const a = ACHIEVEMENTS.find((x) => x.id === fresh[fresh.length - 1]);
     showToast(`Новое достижение: ${a.name}`, undo);
@@ -363,14 +796,25 @@ function render() {
     numSpan.className = "day-num";
     numSpan.textContent = d;
     btn.appendChild(numSpan);
-    btn.setAttribute("aria-label", `День ${d}` + (isWeekend ? ", выходной" : "") + (isToday ? ", сегодня" : "") + (isDone ? ", выполнено" : ", не выполнено"));
-    btn.addEventListener("click", () => setDay(k, !done[k]));
+    const det = details[k];
+    if (isDone && det && det.type) {
+      const dot = document.createElement("span");
+      dot.className = "type-dot";
+      dot.style.background = TYPE_BY_ID[det.type]?.color || "";
+      btn.appendChild(dot);
+    }
+    if (det && det.note) btn.classList.add("has-note");
+    btn.setAttribute("aria-label", `День ${d}` + (isWeekend ? ", выходной" : "") + (isToday ? ", сегодня" : "") + (isDone ? ", выполнено" : ", не выполнено") + (det?.type ? `, ${TYPE_BY_ID[det.type]?.name || ""}` : "") + (det?.note ? ", есть заметка" : ""));
+    attachDayPress(btn, k);
     cell.appendChild(btn);
     grid.appendChild(cell);
   }
 
   renderWeek();
   renderSummary(total);
+  renderTypeBreakdown();
+  renderWeeksChart();
+  renderBody();
   renderHeatmap();
   renderBadges();
 }
@@ -418,7 +862,7 @@ function markSelectedSwatch() {
   document.querySelectorAll(".swatch").forEach((el) => el.classList.toggle("selected", el.dataset.value === currentBg));
 }
 markSelectedSwatch();
-document.getElementById("open-settings").addEventListener("click", () => { backdrop.hidden = false; });
+document.getElementById("open-settings").addEventListener("click", () => { hideToast(); backdrop.hidden = false; });
 document.getElementById("close-settings").addEventListener("click", () => { backdrop.hidden = true; });
 backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.hidden = true; });
 document.getElementById("bg-swatches").addEventListener("click", (e) => {

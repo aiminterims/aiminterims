@@ -20,10 +20,20 @@
 <main class="card">
   <header class="top-row">
     <p class="wordmark"><img src="./icons/icon-192.png" alt="" width="24" height="24" />Спорт</p>
+    <div class="top-actions">
+      <button class="icon-btn" id="open-share" aria-label="Картинка для сторис" title="Картинка для сторис">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg>
+      </button>
     <button class="icon-btn" id="open-settings" aria-label="Настройки" title="Настройки">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 13.5a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V19.4a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H4.6a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 6.2 8.57a1.65 1.65 0 0 0-.33-1.82l-.06-.06A2 2 0 1 1 8.64 3.86l.06.06a1.65 1.65 0 0 0 1.82.33H10.6a1.65 1.65 0 0 0 1-1.51V2.6a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V8.6c.14.59.59 1.07 1.51 1H19.4a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
     </button>
+    </div>
   </header>
+
+  <div class="banner" id="body-banner" hidden>
+    <span id="body-banner-text">Пора записать вес</span>
+    <button type="button" class="banner-btn" id="body-banner-btn">Записать</button>
+  </div>
 
   <div class="stats-row">
     <div class="stat-tile" id="month-tile">
@@ -98,6 +108,31 @@
       <div class="summary-item"><span class="summary-value" id="sum-gap">—</span><span class="summary-label">средний перерыв</span></div>
       <div class="summary-item"><span class="summary-value" id="sum-streak">0</span><span class="summary-label">лучшая серия месяца</span></div>
     </div>
+    <div class="type-breakdown" id="type-breakdown"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <span class="panel-title">Тренировки по неделям</span>
+      <span class="panel-meta">12 недель</span>
+    </div>
+    <div class="chart" id="weeks-chart"></div>
+  </section>
+
+  <section class="panel" id="body-panel">
+    <div class="panel-head">
+      <div class="seg" id="body-seg">
+        <button type="button" data-metric="weight" class="on">Вес</button>
+        <button type="button" data-metric="waist">Талия</button>
+      </div>
+      <button type="button" class="link-btn" id="body-add">Записать</button>
+    </div>
+    <div class="body-now">
+      <span class="body-value" id="body-value">—</span>
+      <span class="body-delta" id="body-delta"></span>
+    </div>
+    <div class="chart" id="body-chart"></div>
+    <div class="body-list" id="body-list"></div>
   </section>
 
   <section class="panel">
@@ -123,6 +158,34 @@
 <div class="toast" id="toast" hidden>
   <span class="toast-text" id="toast-text"></span>
   <button type="button" class="toast-action" id="toast-undo">Отменить</button>
+</div>
+
+<div class="settings-backdrop" id="day-backdrop" hidden>
+  <div class="settings-panel">
+    <h2 id="day-title">День</h2>
+    <button type="button" class="done-toggle" id="day-done" aria-pressed="false">
+      <span class="done-box"></span><span>Тренировка была</span>
+    </button>
+    <div class="field-label">Вид</div>
+    <div class="chips" id="day-types"></div>
+    <div class="field-label">Заметка</div>
+    <textarea id="day-note" rows="3" maxlength="500" placeholder="Например: 5 км за 28 минут, самочувствие отличное"></textarea>
+    <button class="settings-close" id="day-save">Готово</button>
+  </div>
+</div>
+
+<div class="settings-backdrop" id="body-backdrop" hidden>
+  <div class="settings-panel">
+    <h2>Замеры</h2>
+    <div class="form-grid">
+      <label>Дата<input type="date" id="body-date" /></label>
+      <label>Вес, кг<input type="number" id="body-weight" inputmode="decimal" step="0.1" min="20" max="300" placeholder="82,4" /></label>
+      <label>Талия, см<input type="number" id="body-waist" inputmode="decimal" step="0.5" min="30" max="250" placeholder="88" /></label>
+    </div>
+    <p class="form-error" id="body-error" hidden>Укажите вес или талию</p>
+    <button class="settings-close" id="body-save">Сохранить</button>
+    <button class="ghost-btn" id="body-cancel">Отмена</button>
+  </div>
 </div>
 
 <div class="settings-backdrop" id="settings-backdrop" hidden>
@@ -160,6 +223,16 @@
       </button>
     </div>
   </div>
+    <h2>Напоминание о замерах</h2>
+    <div class="form-grid two">
+      <label>День<select id="remind-day">
+        <option value="0">Понедельник</option><option value="1">Вторник</option><option value="2">Среда</option>
+        <option value="3">Четверг</option><option value="4">Пятница</option><option value="5">Суббота</option><option value="6">Воскресенье</option>
+      </select></label>
+      <label>Время<input type="time" id="remind-time" value="08:00" /></label>
+    </div>
+    <a class="ghost-btn as-link" id="remind-gcal" target="_blank" rel="noopener">Добавить в Google Календарь</a>
+    <p class="hint">Календарь будет присылать уведомление раз в неделю, даже если приложение закрыто. В самом приложении напоминание появится, если прошла неделя с последнего замера.</p>
     <h2>Фон приложения</h2>
     <div class="swatches" id="bg-swatches">
       <div class="swatch" data-value="#10131A" style="background:#10131A" title="Графит (по умолчанию)"></div>

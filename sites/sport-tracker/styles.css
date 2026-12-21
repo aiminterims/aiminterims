@@ -599,3 +599,120 @@ body { padding: 14px 14px 40px; }
 .month-nav { margin-bottom: 8px; }
 .dow-row { margin-bottom: 6px; }
 .grid { gap: 5px; }
+
+/* ---------- header actions ---------- */
+.top-actions { display: flex; gap: 8px; }
+
+/* ---------- reminder banner ---------- */
+.banner {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(91, 141, 239, 0.12);
+  border: 1px solid rgba(91, 141, 239, 0.35);
+  border-radius: var(--radius-md);
+  padding: 9px 12px; margin-bottom: 10px;
+  font-size: 12.5px; color: var(--ink);
+}
+.banner[hidden] { display: none; }
+.banner span { flex: 1; }
+.banner-btn, .link-btn {
+  background: none; border: none; padding: 4px 2px;
+  color: var(--accent); font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+
+/* ---------- day long-press sheet ---------- */
+.done-toggle {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  padding: 12px; margin-bottom: 16px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+  color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left;
+}
+.done-box {
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  border: 2px solid var(--ink-faint); position: relative;
+}
+.done-toggle[aria-pressed="true"] .done-box { background: var(--done); border-color: var(--done); }
+.done-toggle[aria-pressed="true"] .done-box::after {
+  content: ""; position: absolute; left: 50%; top: 45%; width: 9px; height: 5px;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  border-left: 2px solid var(--done-ink); border-bottom: 2px solid var(--done-ink);
+}
+.field-label { font-size: 12px; font-weight: 600; color: var(--ink-dim); margin: 0 0 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chip {
+  padding: 7px 12px; border-radius: 16px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--ink-dim); font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.chip.on { color: var(--ink); border-color: var(--accent); background: rgba(91, 141, 239, 0.14); }
+.settings-panel textarea, .form-grid input, .form-grid select {
+  width: 100%; box-sizing: border-box;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--ink); font-family: inherit; font-size: 14px; padding: 10px 11px;
+  color-scheme: dark;
+}
+.settings-panel textarea { resize: none; margin-bottom: 18px; line-height: 1.4; }
+.settings-panel textarea:focus, .form-grid input:focus, .form-grid select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* type dot under a done day */
+.day .type-dot {
+  position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+  width: 5px; height: 5px; border-radius: 50%; background: var(--done-ink); opacity: 0.75;
+}
+.day.has-note::before {
+  content: ""; position: absolute; top: 4px; right: 5px; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent);
+}
+.type-breakdown { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12px; color: var(--ink-dim); }
+.type-breakdown:empty { display: none; }
+.type-breakdown span { display: inline-flex; align-items: center; gap: 6px; }
+.type-breakdown i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.type-breakdown b { color: var(--ink); font-weight: 700; }
+
+/* ---------- charts ---------- */
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-family: inherit; font-size: 9px; fill: var(--ink-faint); }
+.chart-empty { font-size: 12.5px; color: var(--ink-faint); padding: 18px 0 8px; text-align: center; }
+
+/* ---------- body panel ---------- */
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 2px; }
+.seg button {
+  background: none; border: none; border-radius: 7px; padding: 4px 11px;
+  color: var(--ink-dim); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.seg button.on { background: var(--surface); color: var(--ink); }
+.body-now { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px; }
+.body-value { font-size: 22px; font-weight: 700; color: var(--ink); }
+.body-delta { font-size: 12px; color: var(--ink-dim); }
+.body-delta.down { color: var(--done); }
+.body-list { margin-top: 10px; display: flex; flex-direction: column; }
+.body-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 0;
+  border-top: 1px solid var(--border); font-size: 12.5px; color: var(--ink-dim);
+}
+.body-row b { color: var(--ink); font-weight: 600; }
+.body-row .when { width: 62px; flex: none; }
+.body-row .vals { flex: 1; }
+.body-row button {
+  width: 28px; height: 28px; flex: none; border-radius: 50%;
+  background: none; border: none; color: var(--ink-faint); cursor: pointer; font-size: 16px;
+}
+
+/* ---------- forms in sheets ---------- */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.form-grid label:first-child { grid-column: 1 / -1; }
+.form-grid.two label:first-child { grid-column: auto; }
+.form-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-dim); }
+.form-error { color: #E58A7A; font-size: 12.5px; margin: -6px 0 12px; }
+.form-error[hidden] { display: none; }
+.ghost-btn {
+  width: 100%; margin-top: 8px; padding: 12px; border-radius: 14px; box-sizing: border-box;
+  background: none; border: 1px solid var(--border); color: var(--ink);
+  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-align: center;
+}
+.ghost-btn.as-link { display: block; text-decoration: none; margin: 0 0 8px; }
+.hint { font-size: 11.5px; line-height: 1.45; color: var(--ink-faint); margin: 0 0 20px; }
+.settings-panel h2 + .goal-rows, .settings-panel h2 + .form-grid { margin-top: 0; }
+.settings-panel h2 { margin-top: 4px; }
+.day { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }

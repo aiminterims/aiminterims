@@ -102,6 +102,10 @@ function openDay(k) {
   document.getElementById("day-title").textContent = t.charAt(0).toUpperCase() + t.slice(1);
   document.getElementById("day-note").value = details[k]?.note || "";
   renderDaySheet();
+  ["set-ex", "set-w", "set-r"].forEach((f) => { document.getElementById(f).value = ""; });
+  document.getElementById("set-n").value = 1;
+  document.getElementById("set-hint").textContent = "Или скажите тренеру: «Жим лёжа 60 на 10, три подхода»";
+  try { renderDaySets(); } catch {}
   document.getElementById("day-backdrop").hidden = false;
 }
 function renderDaySheet() {
@@ -891,7 +895,8 @@ const SPORT_MUSCLES = [
 function dayMuscles(k) {
   if (!done[k]) return null;
   const det = details[k] || {};
-  const text = ` ${(det.note || "").toLowerCase().replace(/ё/g, "е")} `;
+  const logged = typeof setsLog !== "undefined" && setsLog[k] ? setsLog[k].map((e) => exInfo(e.ex).name).join(" ") : "";
+  const text = ` ${(`${det.note || ""} ${logged}`).toLowerCase().replace(/ё/g, "е")} `;
   const load = {};
   const add = (m) => { for (const id in m) load[id] = Math.max(load[id] || 0, m[id]) + (load[id] ? m[id] * 0.25 : 0); };
   let rest = text, hit = false;
@@ -1006,6 +1011,7 @@ document.getElementById("muscle-seg").addEventListener("click", (e) => {
 });
 ["map-front", "map-back"].forEach((id) => document.getElementById(id).addEventListener("click", (e) => {
   const m = e.target.closest(".mus"); muscleSel = m ? (muscleSel === m.dataset.m ? null : m.dataset.m) : null; renderMuscles();
+  try { if (!muscleSel) exGroup = "all"; renderExercises(); } catch {}
 }));
 
 // --- dictation into the day note ---
@@ -1605,6 +1611,7 @@ function render() {
   renderSummary(total);
   renderTypeBreakdown();
   try { renderMuscles(); } catch {}
+  try { renderExercises(); } catch {}
   renderWeeksChart();
   renderBody();
   try { renderTwin(); } catch {}

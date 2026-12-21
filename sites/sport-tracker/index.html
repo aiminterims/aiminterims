@@ -132,6 +132,15 @@
     <div class="muscle-stale" id="muscle-stale"></div>
   </section>
 
+  <section class="panel" id="ex-panel">
+    <div class="panel-head">
+      <span class="panel-title">Упражнения и прогресс</span>
+      <span class="panel-meta" id="ex-meta"></span>
+    </div>
+    <div class="chips ex-groups" id="ex-groups"></div>
+    <div id="ex-list-main"></div>
+  </section>
+
   <section class="panel">
     <div class="panel-head">
       <span class="panel-title">Тренировки по неделям</span>
@@ -314,6 +323,19 @@
     </button>
     <div class="field-label">Вид</div>
     <div class="chips" id="day-types"></div>
+    <div class="field-label">Подходы</div>
+    <div id="day-sets"></div>
+    <div class="set-form" id="set-form">
+      <input id="set-ex" list="ex-list" placeholder="Упражнение, например «Жим лёжа»" autocomplete="off" />
+      <datalist id="ex-list"></datalist>
+      <div class="set-nums">
+        <label>кг<input id="set-w" type="number" inputmode="decimal" step="0.5" min="0" /></label>
+        <label>повт.<input id="set-r" type="number" inputmode="numeric" min="0" /></label>
+        <label>подх.<input id="set-n" type="number" inputmode="numeric" value="1" min="1" max="20" /></label>
+        <button type="button" class="set-add" id="set-add">Добавить</button>
+      </div>
+      <div class="hint set-hint" id="set-hint">Или скажите тренеру: «Жим лёжа 60 на 10, три подхода»</div>
+    </div>
     <div class="field-label note-label">Заметка
       <button type="button" class="dictate-btn" id="day-dictate" aria-label="Надиктовать заметку">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>
@@ -335,6 +357,27 @@
     <p class="form-error" id="body-error" hidden>Заполните хотя бы один замер</p>
     <button class="settings-close" id="body-save">Сохранить</button>
     <button class="ghost-btn" id="body-cancel">Отмена</button>
+  </div>
+</div>
+
+<div class="settings-backdrop" id="exs-backdrop" hidden>
+  <div class="settings-panel">
+    <div class="voice-head">
+      <h2 id="exs-title">Упражнение</h2>
+      <button type="button" class="icon-btn" id="exs-close" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="exs-records" id="exs-records"></div>
+    <div class="chart" id="exs-chart"></div>
+    <div class="exs-next-box">
+      <div class="field-label">В следующий раз</div>
+      <div class="exs-next" id="exs-next">—</div>
+      <div class="hint" id="exs-why"></div>
+    </div>
+    <button type="button" class="settings-close" id="exs-log">Записать подходы сегодня</button>
+    <div class="field-label hist-label">История</div>
+    <div id="exs-history"></div>
   </div>
 </div>
 
@@ -400,6 +443,7 @@
 </div>
 
 <script src="./app.js"></script>
+<script src="./sets.js"></script>
 <script src="./voice.js"></script>
 </body>
 </html>

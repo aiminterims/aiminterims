@@ -39,6 +39,7 @@ function wordsToDigits(t) {
 function normalize(raw) {
   let t = String(raw || "").toLowerCase().replace(/ё/g, "е");
   t = t.replace(/(\d)[,.](\d)/g, "$1.$2");            // 82,4 → 82.4
+  t = t.replace(/(\d)\s*[xх×*]\s*(\d)/g, "$1 x $2");    // 3x10 → 3 x 10
   t = t.replace(/(\d)\s*(км|кг|см|мин|ч)(?=[^а-я]|$)/g, "$1 $2");
   t = t.replace(/(\d+)-(го|е|ого|ое)/g, "$1");          // 21-го → 21
   t = t.replace(/[«»"!?;:()\-–—]/g, " ").replace(/,/g, " ").replace(/\.(?!\d)/g, " ");
@@ -187,6 +188,21 @@ function parse(raw) {
   const isQ = QUESTION.test(t) || / (сколько|какой у меня|какая у меня) /.test(t);
 
   if (has(t, / (что ты умеешь|помощь|помоги|команды|что можно сказать|что сказать) /)) return { intent: "help" };
+  const exFound = findExercises(t);
+  const gp = t.match(/ (на|для) (грудь|груди|спин[уаы]|ноги|ног|плеч[иа]|руки|рук|бицепс|трицепс|пресс) /);
+  if (gp && has(t, / (что|какие|какое|план|делать|сделать|потренировать|покачать|упражнени[а-я]*) /) && !has(t, / \d/)) {
+    const w = gp[2];
+    const g = /^груд/.test(w) ? "chest" : /^спин/.test(w) ? "back" : /^ног/.test(w) ? "legs" : /^плеч/.test(w) ? "shoulders" : /^пресс/.test(w) ? "abs" : "arms";
+    return { intent: "groupPlan", group: g };
+  }
+  if (exFound.length && (QUESTION.test(t) || has(t, / (какие|какой|прогресс[а-я]*|рекорд[а-я]*|сколько я жал|сколько жму|прошлый раз|в прошлый) /)) && !has(t, / \d+ на \d+ /)) {
+    return { intent: "exInfo", exId: exFound[0].ex.id };
+  }
+  if (has(t, / (еще|добавь|плюс) (один |1 )?подход /) && !exFound.length) {
+    return { intent: "addSet", date: parseDate(t), sets: parseLooseSets(t) };
+  }
+  const workouts = parseWorkoutText(t).filter((w) => w.sets.length);
+  if (workouts.length) return { intent: "logSets", date: parseDate(t), workouts, type, feel: parseFeeling(t), dur: parseDuration(t) };
   if (has(t, / (мышц[а-я]*|групп[а-я]* мышц|давно не (тренировал|качал|нагружал)[а-я]*|что (мне )?(потренировать|покачать)|что качать) /)) return { intent: "muscles" };
   if (has(t, / (сторис|картинк[а-я]*|поделись|поделиться|инстаграм[а-я]*) /)) return { intent: "share" };
 
@@ -292,7 +308,7 @@ function weekLine() {
 function act(p) {
   switch (p.intent) {
     case "help":
-      return { text: "Скажите, например: «Отметь сегодня бег 5 километров за 28 минут», «Вчера был зал, жим 60 килограмм», «Вес 82 и 4, талия 89», «Сколько тренировок в декабре?», «Какая у меня серия?», «Прогноз на полгода», «Запусти табату», «Отдых 90 секунд»." };
+      return { text: "Подходы: «Жим лёжа 60 на 10, три подхода», «Присед 100 на 5, 110 на 3», «Подтягивания 10, 8, 7», «Ещё подход 80 на 6». Вопросы: «Какие веса были в жиме?», «Что сегодня делать на грудь?». Также: «Отметь сегодня бег 5 километров за 28 минут», «Вчера был зал, жим 60 килограмм», «Вес 82 и 4, талия 89», «Сколько тренировок в декабре?», «Какая у меня серия?», «Прогноз на полгода», «Запусти табату», «Отдых 90 секунд»." };
 
     case "mark": {
       const k = p.date.key;
@@ -467,6 +483,85 @@ function act(p) {
       if (T && T.running) { pauseTimer(); return { text: "Поставил таймер на паузу." }; }
       return { text: "Таймер и так не запущен.", miss: true };
     }
+    case "logSets": {
+      const k = p.date.key;
+      if (k > todayKey) return { text: "Будущие дни отмечать нельзя.", miss: true };
+      const wasDone = !!done[k], prevDet = details[k] ? { ...details[k] } : null, prevSets = JSON.stringify(setsLog[k] || null);
+      p.workouts.forEach((w) => addSets(k, w.exId, w.sets, { quiet: true }));
+      if (p.type && p.type !== "gym" || p.feel || p.dur) {
+        const d = { ...(details[k] || {}) };
+        if (p.type && p.type !== "other") d.type = p.type;
+        const extra = [p.dur, p.feel ? `самочувствие ${p.feel}` : null].filter(Boolean).join(", ");
+        if (extra) d.note = d.note ? `${d.note}, ${extra}` : extra;
+        details[k] = d; saveDetails(); render();
+      }
+      window.voiceUndo = () => {
+        const b = JSON.parse(prevSets); if (b) setsLog[k] = b; else delete setsLog[k]; saveSets();
+        if (prevDet) details[k] = prevDet; else delete details[k]; saveDetails();
+        if (!wasDone) { delete done[k]; saveDone(done); }
+        render();
+      };
+      const parts = p.workouts.map((w) => {
+        const ex = exInfo(w.exId);
+        let line = `${ex.name}: ${fmtSetsSpeech(w.sets)}.`;
+        const cmp = compareToPrev(w.exId, k);
+        if (cmp) {
+          if (cmp.record) line += " Новый рекорд!";
+          else if (cmp.dW) line += ` Это на ${fmt1(Math.abs(cmp.dW))} кг ${cmp.dW > 0 ? "больше" : "меньше"}, чем ${shortDate(cmp.prev.date)}.`;
+          else if (cmp.dVol) line += ` Объём ${cmp.dVol > 0 ? "плюс" : "минус"} ${Math.abs(cmp.dVol)}% к прошлому разу.`;
+          else if (cmp.dReps) line += ` Повторов ${cmp.dReps > 0 ? "больше" : "меньше"} на ${Math.abs(cmp.dReps)}.`;
+          else line += " Как в прошлый раз.";
+        } else line += " Первая запись этого упражнения.";
+        return line;
+      });
+      let txt = `Записал${k === todayKey ? "" : ` на ${dateWord(k)}`}. ${parts.join(" ")}`;
+      if (p.workouts.length === 1) {
+        const sg = suggestNext(p.workouts[0].exId);
+        if (sg && k === todayKey) txt += ` В следующий раз: ${fmtSetsSpeech(sg.sets)}.`;
+      }
+      return { text: txt, exId: p.workouts.length === 1 ? p.workouts[0].exId : null };
+    }
+
+    case "addSet": {
+      const k = p.date.key;
+      const day = setsLog[k];
+      if (!day || !day.length) return { text: "Сначала назовите упражнение, например: «Жим лёжа 80 на 6».", miss: true };
+      if (!p.sets.length) return { text: "Не расслышал вес и повторы. Скажите, например: «Ещё подход 80 на 6».", miss: true };
+      const withW = p.sets.some((x) => x.w != null && x.w > 0);
+      const last = [...day].reverse().find((e) => !withW || exInfo(e.ex).kind === "w" || e.sets.some((x) => x.w)) || day[day.length - 1];
+      const prev = JSON.stringify(setsLog[k]);
+      addSets(k, last.ex, p.sets, { quiet: true });
+      window.voiceUndo = () => { setsLog[k] = JSON.parse(prev); saveSets(); render(); };
+      const total = setsLog[k].find((e) => e.ex === last.ex).sets.length;
+      return { text: `Добавил подход: ${exInfo(last.ex).name.toLowerCase()}, ${fmtSetsSpeech(p.sets)}. Всего подходов: ${total}.` };
+    }
+
+    case "exInfo": {
+      const ex = exInfo(p.exId), ss = exSessions(p.exId);
+      if (!ss.length) return { text: `${ex.name} еще не записан. Скажите, например: «${ex.name} 60 на 10, три подхода».`, miss: true };
+      const last = ss[ss.length - 1], st = ss.map((x) => sessionStats(x.sets));
+      let txt = `${ex.name}: в прошлый раз, ${last.date === todayKey ? "сегодня" : shortDate(last.date)}, ${fmtSetsSpeech(last.sets)}.`;
+      const maxW = Math.max(0, ...st.map((x) => x.topW || 0));
+      if (maxW) txt += ` Рекорд — ${fmt1(maxW)} кг.`;
+      if (ss.length >= 2 && st[0].topW && maxW) {
+        const d = Math.round((st[st.length - 1].topW - st[0].topW) * 10) / 10;
+        if (d) txt += ` С ${shortDate(ss[0].date)} ${d > 0 ? "плюс" : "минус"} ${fmt1(Math.abs(d))} кг.`;
+      }
+      const sg = suggestNext(p.exId);
+      if (sg) txt += ` Сегодня: ${fmtSetsSpeech(sg.sets)} — ${sg.why}.`;
+      return { text: txt, exId: p.exId };
+    }
+
+    case "groupPlan": {
+      const DEF = { chest: ["bench", "pushup", "fly"], back: ["pullup", "row", "hyper"], legs: ["squat", "lunge", "rdl"], shoulders: ["ohp", "raise"], arms: ["curl", "triceps", "dips"], abs: ["plank", "crunch"] };
+      const G = { chest: "грудь", back: "спину", legs: "ноги", shoulders: "плечи", arms: "руки", abs: "пресс" };
+      const ids = [...new Set(Object.values(setsLog).flat().map((e) => e.ex))].filter((id) => exInGroup(id, p.group))
+        .sort((a, b) => exSessions(b).pop().date.localeCompare(exSessions(a).pop().date)).slice(0, 4);
+      if (!ids.length) return { text: `На ${G[p.group]} пока нет записей. Хороший базовый набор: ${DEF[p.group].map((id) => EX_BY_ID[id].name.toLowerCase()).join(", ")}. Говорите подходы — я запомню веса и подскажу прогресс.` };
+      const lines = ids.map((id) => { const sg = suggestNext(id); return `${exInfo(id).name.toLowerCase()} — ${sg ? fmtSetsSpeech(sg.sets) : "как в прошлый раз"}`; });
+      return { text: `План на ${G[p.group]}: ${lines.join("; ")}.`, group: p.group };
+    }
+
     case "muscles": {
       const st = muscleStats(7);
       if (!Object.keys(st.last).length) return { text: "Пока не знаю, какие мышцы работали. Говорите упражнения, например: «Зал, жим 60, тяга 50, присед 80».", miss: true };
@@ -492,6 +587,10 @@ const vp = vb.querySelector(".voice-panel");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, gotFinal = false;
 const EXAMPLES = [
+  "Жим лёжа 60 на 10, три подхода",
+  "Ещё подход 70 на 8",
+  "Какие веса были в жиме?",
+  "Что сегодня делать на ноги?",
   "Отметь сегодня бег 5 км за 28 минут, самочувствие отличное",
   "Вчера был зал, жим 60 кг",
   "Вес 82,4, талия 89",
@@ -537,6 +636,16 @@ function showReply(res) {
       fn(); actions.innerHTML = "";
       box.textContent = "Отменил."; box.classList.add("miss"); speakAlways("Отменил");
     });
+    actions.appendChild(b);
+  }
+  if (res.exId) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "ghost-btn"; b.textContent = "Открыть прогресс";
+    b.addEventListener("click", () => { closeVoice(true); openExercise(res.exId); });
+    actions.appendChild(b);
+  }
+  if (res.group) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "ghost-btn"; b.textContent = "Показать упражнения";
+    b.addEventListener("click", () => { closeVoice(true); exGroup = res.group; muscleSel = null; render(); document.getElementById("ex-panel").scrollIntoView({ behavior: "smooth" }); });
     actions.appendChild(b);
   }
   if (res.muscles) {

@@ -172,7 +172,25 @@ function renderToday() {
   const pl = hh("div", "today-plan");
   if (ps) {
     pl.append(hh("div", "field-label", `По плану · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""} · неделя ${ps.info.week + 1}`), hh("div", "dp-title", ps.title));
-    (typeof sessionRows === "function" ? sessionRows(ps) : sessionLines(ps).map((l) => hh("div", "dp-line", l))).forEach((n) => pl.appendChild(n));
+    const pr = planProgress(todayKey);
+    if (ps.run) pl.appendChild(hh("div", "dp-line", sessionLines(ps)[0]));
+    else {
+      const lines = sessionLines(ps);
+      ps.items.forEach((it, i) => {
+        const got = Math.min(it.sets, loggedSets(todayKey, it.exId).length), full = got >= it.sets;
+        const row = hh("div", "dp-line dp-row today-ex" + (full ? " done" : ""));
+        const left = hh("span", "today-ex-l");
+        left.append(exNameBtn(it.exId), hh("span", "today-ex-t", lines[i].slice(lines[i].indexOf(":") + 1).trim()));
+        const right = hh("span", "today-ex-r");
+        right.appendChild(hh("span", "pl-ex-count", full ? "✓" : `${got}/${it.sets}`));
+        if (typeof has3D === "function" && has3D(it.exId)) right.appendChild(demoBtn(it.exId));
+        row.append(left, right); pl.appendChild(row);
+      });
+      const pg = hh("div", "dp-progress");
+      pg.appendChild(hh("span", pr.done >= pr.total ? "dp-pg-t ok" : "dp-pg-t", pr.done >= pr.total ? "Все подходы выполнены" : `Сделано ${pr.done} из ${pr.total} подходов`));
+      const bar = hh("div", "dp-bar"); const fill = hh("i", ""); fill.style.width = `${Math.round((pr.done / pr.total) * 100)}%`; bar.appendChild(fill); pg.appendChild(bar);
+      pl.appendChild(pg);
+    }
     if (r.score < 40 && !ps.run) pl.appendChild(hh("div", "plan-adjust", "Готовность низкая: снизьте веса на 10–15% или замените на лёгкую тренировку."));
   } else if (plan && isPlanDay(todayKey) === false && planWeek(todayKey)) pl.append(hh("div", "dp-title", "По плану — день отдыха"), hh("div", "dp-line", "Прогулка, растяжка или полный отдых"));
   else if (!plan) { pl.append(hh("div", "dp-line", "Плана на год пока нет.")); }
@@ -181,7 +199,8 @@ function renderToday() {
   const btns = hh("div", "today-btns");
   const mk = (label, fn, cls = "ghost-btn") => { const b = hh("button", cls, label); b.type = "button"; b.addEventListener("click", fn); btns.appendChild(b); };
   mk("Разминка", () => startGuided("Разминка", warmupSteps()));
-  if (ps) mk(done[todayKey] ? "Открыть день" : "Выполнено по плану", () => { if (done[todayKey]) openDay(todayKey); else executePlan(todayKey); });
+  if (ps && ps.run) mk(done[todayKey] ? "Открыть день" : "Выполнено по плану", () => { if (done[todayKey]) openDay(todayKey); else executePlan(todayKey); });
+  else if (ps) { const pr = planProgress(todayKey); mk(pr.done >= pr.total ? "Открыть тренировку" : pr.done ? "Продолжить тренировку" : "Начать тренировку", () => openDay(todayKey), "ghost-btn today-go"); }
   else if (!plan) mk("Создать план", () => setTab("plan"));
   else mk("Записать тренировку", () => openDay(todayKey));
   mk("Заминка", () => startGuided("Заминка", COOLDOWN));

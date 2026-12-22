@@ -89,7 +89,8 @@ function attachDayPress(btn, k) {
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
   btn.addEventListener("click", () => {
     if (long) { long = false; return; }
-    setDay(k, !done[k]);
+    // a day with a workout opens its details; an empty day gets marked
+    if (done[k]) openDay(k); else setDay(k, true);
   });
 }
 

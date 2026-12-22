@@ -1204,3 +1204,45 @@ body { padding-bottom: 170px; }
 .lang-seg button { flex: 1; padding: 9px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-dim); font: 600 13px/1 inherit; cursor: pointer; }
 .lang-seg button.on { background: var(--accent); color: #fff; }
 html:not([lang="ru"]) .mic-fab { display: none !important; }
+
+/* day workout checklist */
+.dp-progress { margin: 8px 0 10px; }
+.dp-pg-t { font-size: 12.5px; color: var(--ink-dim); }
+.dp-pg-t.ok { color: var(--done); font-weight: 600; }
+.dp-bar { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 6px; overflow: hidden; }
+.dp-bar i { display: block; height: 100%; background: var(--done); border-radius: 3px; transition: width .25s; }
+.pl-ex { border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px 6px; margin: 8px 0; background: var(--surface); }
+.pl-ex.done { border-color: color-mix(in srgb, var(--done) 45%, var(--border)); }
+.pl-ex-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.pl-ex-head .ex-link { flex: 1; text-align: left; }
+.pl-ex-count { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.pl-ex.done .pl-ex-count, .today-ex.done .pl-ex-count { color: var(--done); font-weight: 700; }
+.pl-set { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 2px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.pl-set:first-of-type { border-top: 0; }
+.pl-check { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--ink-faint); display: grid; place-items: center; color: #fff; }
+.pl-set.on .pl-check { background: var(--done); border-color: var(--done); }
+.pl-set-n { flex: 1; font-size: 13px; color: var(--ink-dim); }
+.pl-set.on .pl-set-n { color: var(--ink); }
+.pl-set-v { font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pl-set:not(.on) .pl-set-v { color: var(--ink-dim); font-weight: 500; }
+.pl-set.extra .pl-set-n { color: var(--accent); }
+.dp-hint { margin-top: 6px; }
+.ex-link { border: 0; background: none; padding: 0; text-align: left; font: inherit; font-weight: 600; font-size: 13.5px; color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 3px; }
+.dset-name.ex-link { display: block; margin-bottom: 6px; font-size: 13px; }
+.today-ex { padding: 4px 0; }
+.today-ex-l { display: flex; flex-direction: column; min-width: 0; }
+.today-ex-t { font-size: 12px; color: var(--ink-dim); }
+.today-ex-r { display: flex; align-items: center; gap: 8px; flex: none; }
+.today-ex.done .today-ex-t { text-decoration: line-through; }
+.today-go { border-color: var(--accent) !important; color: var(--accent) !important; }
+/* exercise history */
+.exs-freq { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 14px; }
+.exs-freq div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.exs-freq b { font-size: 14px; color: var(--ink); }
+.exs-freq span { font-size: 10.5px; color: var(--ink-faint); }
+.hist-month { font-size: 11.5px; font-weight: 600; color: var(--ink-faint); margin: 12px 0 4px; }
+.hist-row { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; align-items: center; }
+.hist-row .vals { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.hist-row .vals b { font-variant-numeric: tabular-nums; word-spacing: 4px; }
+.hist-sub { font-size: 11.5px; color: var(--ink-faint); }
+.hist-go { color: var(--ink-faint); font-size: 18px; padding-left: 6px; }

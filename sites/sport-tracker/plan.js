@@ -403,18 +403,81 @@ document.getElementById("cp-close").addEventListener("click", () => { document.g
 document.getElementById("cp-twin").addEventListener("click", () => { document.getElementById("cp-backdrop").hidden = true; setTab("dash"); document.getElementById("twin-panel").scrollIntoView({ behavior: "smooth" }); });
 
 // day sheet: planned session block
+// planned workout of the day as a checklist of sets: tick what you did, see what is left
+function plannedSetOf(it) { return it.t ? { t: it.t } : it.w != null ? { w: it.w, r: it.r } : { r: it.r }; }
+function loggedSets(k, exId) { return ((setsLog[k] || []).find((e) => e.ex === exId) || { sets: [] }).sets; }
+function planProgress(k) {
+  const ps = plannedSession(k);
+  if (!ps) return null;
+  if (ps.run) return { ps, done: done[k] && details[k]?.type === "run" ? 1 : 0, total: 1 };
+  let d = 0, t = 0;
+  ps.items.forEach((it) => { t += it.sets; d += Math.min(it.sets, loggedSets(k, it.exId).length); });
+  return { ps, done: d, total: t };
+}
+function setLabel(x) { return x.t != null ? fmtTime(x.t) : x.w != null ? `${fmt1(x.w)} кг × ${x.r ?? "?"}` : `${x.r} повт.`; }
+function exNameBtn(id, cls = "ex-link") {
+  const b = h("button", cls, exInfo(id).name); b.type = "button";
+  b.setAttribute("aria-label", `История: ${exInfo(id).name}`);
+  b.addEventListener("click", (e) => { e.stopPropagation(); openExercise(id); });
+  return b;
+}
+function afterSetChange() { renderDaySets(); syncDayDone(); renderDayPlan(); }
 function renderDayPlan() {
   const box = document.getElementById("day-plan");
   if (!box) return;
   box.innerHTML = "";
-  const ps = dayKey ? plannedSession(dayKey) : null;
-  if (!ps) { box.hidden = true; return; }
+  const pr = dayKey ? planProgress(dayKey) : null;
+  if (!pr) { box.hidden = true; return; }
+  const ps = pr.ps, k = dayKey;
   box.hidden = false;
   box.append(h("div", "field-label", `По плану · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""}`), h("div", "dp-title", ps.title));
-  (typeof sessionRows === "function" ? sessionRows(ps) : sessionLines(ps).map((l) => h("div", "dp-line", l))).forEach((n) => box.appendChild(n));
-  const b = h("button", "ghost-btn dp-go", done[dayKey] ? "Добавить подходы по плану" : "Выполнено по плану"); b.type = "button";
-  b.addEventListener("click", () => { const k = dayKey; executePlan(k); dayDraft.done = true; if (!dayDraft.type && details[k]?.type) dayDraft.type = details[k].type; renderDaySheet(); renderDaySets(); renderDayPlan(); });
-  box.appendChild(b);
+  // progress
+  const pg = h("div", "dp-progress");
+  const all = pr.done >= pr.total;
+  pg.append(h("span", all ? "dp-pg-t ok" : "dp-pg-t", ps.run ? (all ? "Выполнено" : "Не выполнено") : all ? "Все подходы выполнены" : `Сделано ${pr.done} из ${pr.total} подходов`));
+  const bar = h("div", "dp-bar"); const fill = h("i", ""); fill.style.width = `${Math.round((pr.done / pr.total) * 100)}%`; bar.appendChild(fill); pg.appendChild(bar);
+  box.appendChild(pg);
+  if (ps.run) {
+    box.appendChild(h("div", "dp-line", sessionLines(ps)[0]));
+  } else {
+    ps.items.forEach((it) => {
+      const ex = exInfo(it.exId), got = loggedSets(k, it.exId);
+      const blk = h("div", "pl-ex" + (got.length >= it.sets ? " done" : ""));
+      const head = h("div", "pl-ex-head");
+      head.append(exNameBtn(it.exId), h("span", "pl-ex-count", `${Math.min(got.length, it.sets)}/${it.sets}`));
+      if (typeof has3D === "function" && has3D(it.exId)) head.appendChild(demoBtn(it.exId));
+      blk.appendChild(head);
+      const target = plannedSetOf(it);
+      for (let i = 0; i < Math.max(it.sets, got.length); i++) {
+        const isDone = i < got.length, extra = i >= it.sets;
+        const row = h("button", "pl-set" + (isDone ? " on" : "") + (extra ? " extra" : "")); row.type = "button";
+        const box2 = h("span", "pl-check"); box2.innerHTML = isDone ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : "";
+        const lab = h("span", "pl-set-n", extra ? `Подход ${i + 1} · сверх плана` : `Подход ${i + 1}`);
+        const val = h("span", "pl-set-v", isDone ? setLabel(got[i]) : setLabel(target));
+        row.append(box2, lab, val);
+        row.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: ${val.textContent}, ${isDone ? "выполнено" : "не выполнено"}`);
+        row.addEventListener("click", () => {
+          if (isDone) { removeSet(k, it.exId, i); renderDayPlan(); syncDayDone(); return; }
+          const n = i + 1 - got.length;
+          addSets(k, it.exId, Array.from({ length: n }, () => plannedSetOf(it)), { quiet: true });
+          afterSetChange();
+        });
+        blk.appendChild(row);
+      }
+      box.appendChild(blk);
+    });
+  }
+  if (!all) {
+    const b = h("button", "ghost-btn dp-go", pr.done ? "Отметить остальное выполненным" : "Выполнено по плану"); b.type = "button";
+    b.addEventListener("click", () => {
+      if (ps.run) executePlan(k);
+      else ps.items.forEach((it) => { const n = it.sets - loggedSets(k, it.exId).length; if (n > 0) addSets(k, it.exId, Array.from({ length: n }, () => plannedSetOf(it)), { quiet: true }); });
+      dayDraft.done = true; if (!dayDraft.type && details[k]?.type) dayDraft.type = details[k].type;
+      renderDaySheet(); afterSetChange();
+    });
+    box.appendChild(b);
+  }
+  box.appendChild(h("div", "hint dp-hint", ps.run ? "" : "Отмечайте подходы по мере выполнения. Вес и повторы можно поменять ниже, в «Подходах»."));
 }
 
 // medals for the plan

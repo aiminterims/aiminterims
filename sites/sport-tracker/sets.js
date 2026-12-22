@@ -265,12 +265,12 @@ function removeSet(date, exId, idx) {
   const removed = e.sets.splice(idx, 1)[0];
   if (!e.sets.length) setsLog[date] = setsLog[date].filter((x) => x !== e);
   if (!setsLog[date].length) delete setsLog[date];
-  saveSets(); render(); renderDaySets();
+  saveSets(); render(); renderDaySets(); if (typeof renderDayPlan === "function") renderDayPlan();
   showToast("Подход удалён", () => {
     setsLog[date] = setsLog[date] || [];
     let x = setsLog[date].find((y) => y.ex === exId);
     if (!x) { x = { ex: exId, sets: [] }; setsLog[date].push(x); }
-    x.sets.splice(idx, 0, removed); saveSets(); render(); renderDaySets();
+    x.sets.splice(idx, 0, removed); saveSets(); render(); renderDaySets(); if (typeof renderDayPlan === "function") renderDayPlan();
   });
 }
 
@@ -281,7 +281,9 @@ function renderDaySets() {
   box.innerHTML = "";
   (setsLog[dayKey] || []).forEach((e) => {
     const row = document.createElement("div"); row.className = "dset";
-    const name = document.createElement("div"); name.className = "dset-name"; name.textContent = exInfo(e.ex).name;
+    const name = document.createElement("button"); name.type = "button"; name.className = "dset-name ex-link"; name.textContent = exInfo(e.ex).name;
+    name.setAttribute("aria-label", `История: ${exInfo(e.ex).name}`);
+    name.addEventListener("click", () => openExercise(e.ex));
     const chips = document.createElement("div"); chips.className = "dset-chips";
     e.sets.forEach((x, i) => {
       const c = document.createElement("button"); c.type = "button"; c.className = "set-chip";
@@ -444,15 +446,47 @@ function openExercise(id) {
   document.getElementById("exs-next").textContent = sg ? `${fmtSets(sg.sets)}` : "—";
   document.getElementById("exs-why").textContent = sg ? sg.why.charAt(0).toUpperCase() + sg.why.slice(1) : "";
 
+  // how often
+  const fq = document.getElementById("exs-freq");
+  fq.innerHTML = "";
+  if (ss.length) {
+    const first = ss[0].date, last = ss[ss.length - 1].date;
+    const ago = Math.round((dateFromKey(todayKey) - dateFromKey(last)) / 864e5);
+    const weeks = Math.max(1, (dateFromKey(todayKey) - dateFromKey(first)) / (7 * 864e5));
+    const in30 = ss.filter((s) => s.date >= addDaysKey(todayKey, -29)).length;
+    const setsTotal = ss.reduce((a, s) => a + s.sets.length, 0);
+    const cell = (v, l) => { const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; const t = document.createElement("span"); t.textContent = l; d.append(b, t); fq.appendChild(d); };
+    cell(ago === 0 ? "сегодня" : ago === 1 ? "вчера" : `${ago} ${plural(ago, ["день", "дня", "дней"])} назад`, "последний раз");
+    cell(ss.length < 2 ? "—" : `${fmt1(Math.round((ss.length / weeks) * 10) / 10)} в неделю`, "в среднем");
+    cell(`${in30} ${plural(in30, ["раз", "раза", "раз"])}`, "за 30 дней");
+    cell(String(setsTotal), `${plural(setsTotal, ["подход", "подхода", "подходов"])} всего, с ${shortDate(first)}`);
+  }
+
+  // full history, newest first, grouped by month; a row opens that day
   const hist = document.getElementById("exs-history");
   hist.innerHTML = "";
-  [...ss].reverse().slice(0, 12).forEach((s) => {
+  let month = "";
+  [...ss].reverse().forEach((s) => {
+    const m = s.date.slice(0, 7);
+    if (m !== month) {
+      month = m;
+      const t = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" }).format(dateFromKey(s.date)).replace(/\s*г\.?$/, "");
+      const hd = document.createElement("div"); hd.className = "hist-month"; hd.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+      hist.appendChild(hd);
+    }
     const st = sessionStats(s.sets);
-    const r = document.createElement("div"); r.className = "body-row";
+    const r = document.createElement("button"); r.type = "button"; r.className = "body-row hist-row";
     const a = document.createElement("span"); a.className = "when"; a.textContent = s.date === todayKey ? "сегодня" : shortDate(s.date);
-    const b = document.createElement("span"); b.className = "vals"; const bb = document.createElement("b"); bb.textContent = fmtSets(s.sets); b.appendChild(bb);
-    const c = document.createElement("span"); c.className = "hist-vol"; c.textContent = st.volume ? `${Math.round(st.volume).toLocaleString(LOCALE)} кг` : st.reps ? `${st.reps} повт.` : "";
-    r.append(a, b, c); hist.appendChild(r);
+    const b = document.createElement("span"); b.className = "vals";
+    const bb = document.createElement("b"); bb.textContent = s.sets.map((x) => (x.t != null ? fmtTime(x.t) : x.w != null ? `${fmt1(x.w)}×${x.r ?? "?"}` : `${x.r}`)).join("  ");
+    const sub = document.createElement("span"); sub.className = "hist-sub";
+    sub.textContent = [`${s.sets.length} ${plural(s.sets.length, ["подход", "подхода", "подходов"])}`, st.volume ? `${Math.round(st.volume).toLocaleString(LOCALE)} кг` : st.reps ? `${st.reps} повт.` : ""].filter(Boolean).join(" · ");
+    b.append(bb, sub);
+    const c = document.createElement("span"); c.className = "hist-go"; c.textContent = "›";
+    r.append(a, b, c);
+    r.setAttribute("aria-label", `${a.textContent}: ${bb.textContent}. Открыть день`);
+    r.addEventListener("click", () => { closeExercise(); openDay(s.date); });
+    hist.appendChild(r);
   });
   document.getElementById("exs-backdrop").hidden = false;
 }

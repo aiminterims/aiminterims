@@ -73,7 +73,9 @@ function phaseDates(i) {
   return { from: addDaysKey(plan.start, startW * 7), to: addDaysKey(plan.start, (startW + goal.phases[i][1]) * 7 - 1) };
 }
 function isPlanDay(k) { return !!(plan && planWeek(k) && plan.days.includes(dowOf(dateFromKey(k)))); }
-function planDaysInWeek(w) { return [...plan.days].sort().map((d) => addDaysKey(plan.start, w * 7 + ((d - dowOf(dateFromKey(plan.start)) + 7) % 7))); }
+// training days in the order they come within a plan week (a plan week starts on the plan's start day)
+function planDayOrder() { const s0 = dowOf(dateFromKey(plan.start)); return [...plan.days].sort((a, b) => ((a - s0 + 7) % 7) - ((b - s0 + 7) % 7)); }
+function planDaysInWeek(w) { const s0 = dowOf(dateFromKey(plan.start)); return planDayOrder().map((d) => addDaysKey(plan.start, w * 7 + ((d - s0 + 7) % 7))); }
 function weekCompletion(w) {
   if (!plan || w < 0) return null;
   const ds = planDaysInWeek(w).filter((k) => k <= todayKey);
@@ -88,7 +90,7 @@ function weekAdjust(w) {
   return { f: 1, note: "" };
 }
 function sessionIndex(k) {
-  const sorted = [...plan.days].sort();
+  const sorted = planDayOrder();
   const w = planWeek(k).week;
   return w * sorted.length + sorted.indexOf(dowOf(dateFromKey(k)));
 }
@@ -259,7 +261,7 @@ function renderPlan() {
   const t = h("div", "plan-title", `${goal.name} · ${tpl.name}`);
   const sub = h("div", "plan-sub", info
     ? `Неделя ${info.week + 1} из 52 · фаза «${info.phase}» · блок ${Math.floor(info.phaseWeek / 4) + 1}, неделя ${info.blockWeek + 1} из 4${info.deload ? " (разгрузка)" : ""}`
-    : todayKey < plan.start ? `Старт ${shortDate(plan.start)} · ${WD.filter((_, i) => plan.days.includes(i)).join(", ")}` : "План на год завершён");
+    : todayKey < plan.start ? `Старт ${shortDate(plan.start)} · ${planDayOrder().map((i) => WD[i]).join(", ")}` : "План на год завершён");
   const bar = h("div", "plan-timeline");
   let acc = 0;
   goal.phases.forEach(([name, len], i) => {

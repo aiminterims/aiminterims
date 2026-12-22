@@ -499,6 +499,16 @@
 
 <div class="settings-backdrop" id="settings-backdrop" hidden>
   <div class="settings-panel">
+    <h2>Подписка</h2>
+    <div class="lic-set">
+      <div class="lic-status" id="lic-status"></div>
+      <div class="lic-row">
+        <input id="lic-set-code" class="lic-input" placeholder="SA-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17" aria-label="Код активации" />
+        <button type="button" class="set-add" id="lic-set-go">Активировать</button>
+      </div>
+      <div class="lic-msg" id="lic-set-msg"></div>
+      <div class="hint" id="lic-set-id"></div>
+    </div>
     <h2>Язык</h2>
     <div class="lang-seg" id="lang-seg" translate="no">
       <button type="button" data-lang="ru">Русский</button>
@@ -574,6 +584,19 @@
   </div>
 </div>
 
+<div class="lic-lock" id="lic-lock" hidden role="dialog" aria-modal="true" aria-labelledby="lic-title">
+  <div class="lic-box">
+    <img src="./icons/icon-192.png" alt="" width="64" height="64" class="lic-logo" />
+    <div class="lic-brand">Sport Angels</div>
+    <h2 id="lic-title">Пробный период закончился</h2>
+    <p class="lic-text">Введите код активации. Код действует 1 месяц и привязывается к этому телефону.</p>
+    <input id="lic-code" class="lic-input" placeholder="SA-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="17" aria-label="Код активации" />
+    <button type="button" class="settings-close lic-go" id="lic-go">Активировать</button>
+    <div class="lic-msg" id="lic-msg"></div>
+    <p class="lic-note">Ваши тренировки и данные сохранены и вернутся после активации.</p>
+    <p class="lic-id" id="lic-id"></p>
+  </div>
+</div>
 <div class="rest-bar" id="rest-bar" hidden role="timer" aria-live="polite">
   <div class="rest-main">
     <span class="rest-l">Отдых</span>
@@ -597,5 +620,6 @@
 <script src="./voice.js"></script>
 <script src="./camera.js"></script>
 <script src="./ex3dui.js"></script>
+<script src="./license.js"></script>
 </body>
 </html>

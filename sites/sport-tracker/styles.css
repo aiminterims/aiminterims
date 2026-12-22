@@ -1261,3 +1261,8 @@ html:not([lang="ru"]) .mic-fab { display: none !important; }
 .day-other { width: 100%; margin: 4px 0 12px; }
 
 .cam-voice { margin: 2px 16px 6px; font-size: 12.5px; color: var(--accent); text-align: center; min-height: 1em; }
+
+.pl-timer { flex: none; min-width: 40px; height: 36px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--accent); font: 700 13px/1 inherit; font-variant-numeric: tabular-nums; display: grid; place-items: center; cursor: pointer; }
+.pl-timer.prep { color: var(--ink); border-color: var(--ink-faint); font-size: 16px; }
+.pl-timer.run { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 54px; }
+.pl-timer.over { background: var(--done); border-color: var(--done); color: #fff; min-width: 54px; }

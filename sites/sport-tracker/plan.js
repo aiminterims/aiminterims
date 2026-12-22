@@ -429,6 +429,48 @@ function updateSet(k, exId, i, vals) {
   e.sets[i] = { ...e.sets[i], ...vals };
   saveSets(); render();
 }
+// ---------- per-set timer for timed exercises (plank): 3-2-1, countdown to the target, then counts up ----------
+let setTimer = null;
+const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+function setTimerSay(t) { try { if (typeof speakAlways === "function") speakAlways(t); } catch (e) {} }
+function setTimerPaint() {
+  const T = setTimer; if (!T) return;
+  const b = document.querySelector(`[data-timer="${T.key}"]`); if (!b) return;
+  const now = Date.now();
+  if (now < T.go) { b.textContent = String(Math.ceil((T.go - now) / 1000)); b.className = "pl-timer prep"; return; }
+  const el = Math.floor((now - T.go) / 1000), left = T.target - el;
+  b.textContent = left > 0 ? fmtClock(left) : `+${fmtClock(-left)}`;
+  b.className = "pl-timer " + (left > 0 ? "run" : "over");
+}
+function setTimerTick() {
+  const T = setTimer; if (!T) return;
+  const now = Date.now();
+  if (now < T.go) { const n = Math.ceil((T.go - now) / 1000); if (n !== T.lastSaid) { T.lastSaid = n; setTimerSay(String(n)); beep(660, 90); } }
+  else {
+    if (!T.started) { T.started = true; setTimerSay("Начали"); beep(990, 220); buzz(150); }
+    const el = Math.floor((now - T.go) / 1000), left = T.target - el;
+    if (left === 10 && T.said10 !== true) { T.said10 = true; setTimerSay("Десять секунд"); }
+    if (left <= 3 && left > 0 && T.lastLeft !== left) { T.lastLeft = left; beep(880, 80); }
+    if (left === 0 && !T.reached) { T.reached = true; setTimerSay("Время! Держи, если можешь"); beep(1200, 400); buzz([200, 100, 200]); }
+  }
+  setTimerPaint();
+}
+function startSetTimer(key, target, onStop) {
+  if (setTimer) stopSetTimer(false);
+  setTimer = { key, target: Math.max(5, target || 30), go: Date.now() + 3000, onStop, lastSaid: 0 };
+  setTimer.iv = setInterval(setTimerTick, 200);
+  if (typeof keepAwake === "function") keepAwake(true);
+  setTimerTick();
+}
+function stopSetTimer(save = true) {
+  const T = setTimer; if (!T) return;
+  clearInterval(T.iv); setTimer = null;
+  if (typeof keepAwake === "function") keepAwake(false);
+  const held = Date.now() > T.go ? Math.round((Date.now() - T.go) / 1000) : 0;
+  if (save && held > 0) { setTimerSay(`Стоп. ${spokenTime(held)}`); T.onStop(held); }
+  else renderDayPlan();
+}
+
 // one row = one set: tick + weight + reps, written straight into the log
 function setRow(k, it, i, got, extra) {
   const ex = exInfo(it.exId), isDone = i < got.length, key = `${k}|${it.exId}|${i}`;
@@ -474,6 +516,25 @@ function setRow(k, it, i, got, extra) {
   }
   row.appendChild(fields);
   row.dataset.i = i;
+  if (ex.kind === "time" || planned.t != null) {
+    // stopwatch / countdown right in the row
+    const tb = h("button", "pl-timer"); tb.type = "button"; tb.dataset.timer = key;
+    tb.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M18.5 6.5l1.5-1.5"/></svg>';
+    tb.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: таймер`);
+    tb.addEventListener("click", () => {
+      if (setTimer && setTimer.key === key) { stopSetTimer(true); return; }
+      const inp = row.querySelector('input[data-f="t"]');
+      startSetTimer(key, Number(inp && inp.value) || planned.t, (held) => {
+        if (i < got.length) { updateSet(k, it.exId, i, { t: held }); renderDayPlan(); return; }
+        // fill the row with the time actually held and tick it
+        const cur = [...document.querySelectorAll(`[data-timer="${key}"]`)].pop();
+        const r = cur && cur.closest(".pl-set");
+        if (r) { const t = r.querySelector('input[data-f="t"]'); if (t) t.value = held; r.querySelector(".pl-check").click(); }
+      });
+    });
+    row.appendChild(tb);
+    if (setTimer && setTimer.key === key) setTimeout(setTimerPaint, 0);
+  }
   const readRow = (r) => {
     const o = {};
     r.querySelectorAll("input").forEach((inp) => { if (inp.value !== "") o[inp.dataset.f] = Number(inp.value); });

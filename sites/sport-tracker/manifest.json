@@ -1,6 +1,6 @@
 {
-  "name": "Спорт",
-  "short_name": "Спорт",
+  "name": "Sport Angels",
+  "short_name": "Sport Angels",
   "description": "Трекер тренировок: календарь, цели на месяц и год, серии",
   "start_url": "./index.html",
   "scope": "./",

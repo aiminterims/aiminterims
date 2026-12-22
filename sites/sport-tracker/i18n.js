@@ -164,3 +164,16 @@ function i18nStart() {
     b.addEventListener("click", () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); });
   });
 })();
+
+// language circle in the header: RU / EN / IT
+(function () {
+  const btn = document.getElementById("lang-btn"), menu = document.getElementById("lang-menu");
+  if (!btn || !menu) return;
+  btn.textContent = LANG.toUpperCase();
+  menu.querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.lang === LANG);
+    b.addEventListener("click", () => { menu.hidden = true; if (b.dataset.lang !== LANG) setLang(b.dataset.lang); });
+  });
+  btn.addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); });
+  document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); } });
+})();

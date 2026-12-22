@@ -1278,3 +1278,17 @@ html:not([lang="ru"]) .mic-fab { display: none !important; }
 .rest-btns { display: flex; gap: 8px; }
 .rest-btns button { flex: 1; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font: 600 13px/1 inherit; cursor: pointer; }
 .rest-btns #rest-skip { flex: 1.4; color: var(--accent); }
+
+/* language circle */
+.lang-wrap { position: relative; }
+.lang-btn { font: 700 11.5px/1 inherit; letter-spacing: .02em; color: var(--accent) !important; border-color: color-mix(in srgb, var(--accent) 55%, var(--border)) !important; }
+.lang-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 150px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; box-shadow: 0 10px 28px rgba(0,0,0,.45); }
+.lang-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 10px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: 500 14px/1 inherit; text-align: left; cursor: pointer; }
+.lang-menu button b { width: 24px; font-size: 11.5px; color: var(--ink-dim); }
+.lang-menu button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.lang-menu button.on b { color: var(--accent); }
+@media (max-width: 380px) {
+  .top-actions { gap: 5px; }
+  .top-row .icon-btn { width: 32px; height: 32px; }
+  .wordmark { font-size: 14px; gap: 6px; }
+}

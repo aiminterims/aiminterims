@@ -1198,3 +1198,9 @@ body { padding-bottom: 170px; }
 .demo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .demo-chip { font-size: 12px; }
 .exs-3d { width: 100%; margin: 10px 0 0; }
+
+/* language switch */
+.lang-seg { display: flex; gap: 6px; margin: 4px 0 18px; padding: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+.lang-seg button { flex: 1; padding: 9px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-dim); font: 600 13px/1 inherit; cursor: pointer; }
+.lang-seg button.on { background: var(--accent); color: #fff; }
+html:not([lang="ru"]) .mic-fab { display: none !important; }

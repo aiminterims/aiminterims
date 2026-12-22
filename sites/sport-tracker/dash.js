@@ -136,7 +136,7 @@ function arrow(cur, prev, betterUp = true) {
 function renderToday() {
   const c = document.getElementById("today-card");
   c.innerHTML = "";
-  const t = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(today);
+  const t = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" }).format(today);
   c.append(headRow(t.charAt(0).toUpperCase() + t.slice(1), done[todayKey] ? "✓ тренировка отмечена" : ""));
   const r = readiness();
   const top = hh("div", "today-top");
@@ -233,7 +233,7 @@ function renderReadiness() {
   const gauge = hh("div", "acwr");
   [["недогруз", 0.8, "#5B6373"], ["оптимум", 0.5, "#3DA874"], ["осторожно", 0.2, "#E0A458"], ["риск", 0.5, "#E57A6A"]].forEach(([l, f, col]) => { const s = hh("div", "acwr-seg"); s.style.flex = String(f); s.style.background = col; s.title = l; gauge.appendChild(s); });
   if (a.ratio != null) { const mk = hh("div", "acwr-mark"); mk.style.left = `${Math.min(100, (a.ratio / 2) * 100)}%`; gauge.appendChild(mk); }
-  const lab = hh("div", "acwr-labels"); ["0", "0,8", "1,3", "1,5", "2"].forEach((t) => lab.appendChild(hh("span", "", t)));
+  const lab = hh("div", "acwr-labels"); [0, 0.8, 1.3, 1.5, 2].forEach((t) => lab.appendChild(hh("span", "", fmt1(t))));
   c.append(gauge, lab);
   c.appendChild(hh("div", "acwr-text", a.ratio == null ? "Отмечайте тренировки пару недель — появится оценка нагрузки." : `Нагрузка за 7 дней к средней за 4 недели: ${fmt1(Math.round(a.ratio * 100) / 100)}. ${a.ratio > 1.5 ? "Резкий рост — пора разгрузиться." : a.ratio > 1.3 ? "Рост быстрее обычного — следите за самочувствием." : a.ratio < 0.8 ? "Можно добавить нагрузку." : "Зелёная зона: так держать."}`));
   const ul = hh("ul", "why"); r.why.forEach((x) => ul.appendChild(hh("li", "", x))); c.appendChild(ul);
@@ -359,7 +359,7 @@ async function shareReportImage(kind) {
   const y = today.getFullYear(), m = today.getMonth(), q = Math.floor(m / 3);
   const from = kind === "month" ? key(y, m, 1) : key(y, q * 3, 1);
   const st = periodStats(from, todayKey);
-  const title = kind === "month" ? new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(today).replace(/\s*г\.?$/, "") : `${q + 1}-й квартал ${y}`;
+  const title = kind === "month" ? new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" }).format(today).replace(/\s*г\.?$/, "") : `${q + 1}-й квартал ${y}`;
   if (document.fonts?.ready) await document.fonts.ready;
   if (!logoImg.complete) await new Promise((r) => { logoImg.onload = logoImg.onerror = r; });
   const W = 1080, H = 1920, F = 'Inter, -apple-system, Roboto, sans-serif';
@@ -424,7 +424,7 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #E5E7EB;
 <h2>Тренировки</h2><table><tr><th>Дата</th><th>Вид</th><th>Заметка и подходы</th></tr>${rows || '<tr><td colspan="3">Нет тренировок</td></tr>'}</table>
 <h2>Замеры</h2><table><tr><th>Дата</th>${METRICS.map((m) => `<th>${m.name}, ${m.unit}</th>`).join("")}</tr>${bodyRows || `<tr><td colspan="${METRICS.length + 1}">Нет замеров</td></tr>`}</table>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
-  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const url = URL.createObjectURL(new Blob([trHTML(html).replace('<html lang="ru">', `<html lang="${LANG}">`)], { type: "text/html" }));
   const w = window.open(url, "_blank");
   if (!w) { const a = document.createElement("a"); a.href = url; a.download = "sport-otchet.html"; document.body.appendChild(a); a.click(); a.remove(); showToast("Отчёт сохранён — откройте и распечатайте в PDF"); }
 }

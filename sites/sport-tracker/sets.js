@@ -302,7 +302,7 @@ function syncDayDone() {
 }
 function exIdFromName(name) {
   const t = ` ${name.toLowerCase().replace(/ё/g, "е").trim()} `;
-  const exact = EXERCISES.find((e) => e.name.toLowerCase().replace(/ё/g, "е") === t.trim());
+  const exact = EXERCISES.find((e) => e.name.toLowerCase().replace(/ё/g, "е") === t.trim() || (typeof tr === "function" && tr(e.name).toLowerCase() === t.trim()));
   if (exact) return exact.id;
   const f = findExercises(t)[0];
   return f ? f.ex.id : `c:${name.trim().toLowerCase()}`;
@@ -320,7 +320,7 @@ function prefillFromSuggestion() {
 }
 (function initDayForm() {
   const dl = document.getElementById("ex-list");
-  EXERCISES.forEach((e) => { const o = document.createElement("option"); o.value = e.name; dl.appendChild(o); });
+  EXERCISES.forEach((e) => { const o = document.createElement("option"); o.value = typeof tr === "function" ? tr(e.name) : e.name; dl.appendChild(o); });
   document.getElementById("set-ex").addEventListener("change", prefillFromSuggestion);
   document.getElementById("set-add").addEventListener("click", () => {
     const name = document.getElementById("set-ex").value.trim();
@@ -405,7 +405,7 @@ function openExercise(id) {
     addRec(kg(Math.max(...stats.map((x) => x.topW || 0))), "макс. вес");
     const e1 = Math.max(...stats.map((x) => x.e1rm || 0));
     if (e1) addRec(kg(Math.round(e1 * 2) / 2), "1ПМ (оценка)");
-    addRec(`${Math.round(Math.max(...stats.map((x) => x.volume))).toLocaleString("ru-RU")} кг`, "макс. объём");
+    addRec(`${Math.round(Math.max(...stats.map((x) => x.volume))).toLocaleString(LOCALE)} кг`, "макс. объём");
   } else {
     addRec(String(Math.max(...ss.map((s) => Math.max(...s.sets.map((x) => x.r || 0))))), "макс. повторов");
     addRec(String(Math.max(...stats.map((x) => x.reps))), "повторов за трен.");
@@ -451,7 +451,7 @@ function openExercise(id) {
     const r = document.createElement("div"); r.className = "body-row";
     const a = document.createElement("span"); a.className = "when"; a.textContent = s.date === todayKey ? "сегодня" : shortDate(s.date);
     const b = document.createElement("span"); b.className = "vals"; const bb = document.createElement("b"); bb.textContent = fmtSets(s.sets); b.appendChild(bb);
-    const c = document.createElement("span"); c.className = "hist-vol"; c.textContent = st.volume ? `${Math.round(st.volume).toLocaleString("ru-RU")} кг` : st.reps ? `${st.reps} повт.` : "";
+    const c = document.createElement("span"); c.className = "hist-vol"; c.textContent = st.volume ? `${Math.round(st.volume).toLocaleString(LOCALE)} кг` : st.reps ? `${st.reps} повт.` : "";
     r.append(a, b, c); hist.appendChild(r);
   });
   document.getElementById("exs-backdrop").hidden = false;
@@ -461,7 +461,7 @@ document.getElementById("exs-close").addEventListener("click", closeExercise);
 document.getElementById("exs-backdrop").addEventListener("click", (e) => { if (e.target.id === "exs-backdrop") closeExercise(); });
 document.getElementById("exs-log").addEventListener("click", () => {
   const id = exOpen; closeExercise(); openDay(todayKey);
-  document.getElementById("set-ex").value = exInfo(id).name;
+  document.getElementById("set-ex").value = typeof tr === "function" ? tr(exInfo(id).name) : exInfo(id).name;
   ["set-w", "set-r"].forEach((f) => { document.getElementById(f).value = ""; });
   prefillFromSuggestion();
   document.getElementById("set-form").scrollIntoView({ block: "center" });

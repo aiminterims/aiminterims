@@ -51,7 +51,7 @@ function plural(n, forms) {
   return forms[2];
 }
 
-const fmt1 = (v) => Number(v).toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+const fmt1 = (v) => Number(v).toLocaleString(LOCALE, { maximumFractionDigits: 1 });
 function loadJSON(k, fallback) {
   try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fallback; } catch { return fallback; }
 }
@@ -98,7 +98,7 @@ function openDay(k) {
   hideToast();
   dayKey = k;
   dayDraft = { done: !!done[k], type: details[k]?.type || "" };
-  const t = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(dateFromKey(k));
+  const t = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" }).format(dateFromKey(k));
   document.getElementById("day-title").textContent = t.charAt(0).toUpperCase() + t.slice(1);
   document.getElementById("day-note").value = details[k]?.note || "";
   renderDaySheet();
@@ -439,7 +439,7 @@ async function makeStory() {
   const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
   let cnt = 0;
   for (let d = 1; d <= total; d++) if (done[key(viewYear, viewMonth, d)]) cnt++;
-  const title = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1)).replace(/\s*г\.?$/, "");
+  const title = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1)).replace(/\s*г\.?$/, "");
   x.textBaseline = "alphabetic";
   x.font = `700 92px ${F}`; x.fillStyle = "#ECEEF2";
   x.fillText(title.charAt(0).toUpperCase() + title.slice(1), 72, 380);
@@ -1038,7 +1038,7 @@ document.getElementById("day-dictate").addEventListener("click", () => {
   const ta = document.getElementById("day-note");
   const before = ta.value.trim();
   dictRec = new SRc();
-  dictRec.lang = "ru-RU"; dictRec.interimResults = true; dictRec.continuous = false;
+  dictRec.lang = SPEECH_LOCALE; dictRec.interimResults = true; dictRec.continuous = false;
   btn.classList.add("on"); btn.querySelector("span").textContent = "Слушаю…";
   dictRec.onresult = (e) => {
     let txt = "";
@@ -1444,7 +1444,7 @@ function renderWeek() {
 }
 
 function renderSummary(total) {
-  const monthName = new Intl.DateTimeFormat("ru-RU", { month: "long" }).format(new Date(viewYear, viewMonth, 1));
+  const monthName = new Intl.DateTimeFormat(LOCALE, { month: "long" }).format(new Date(viewYear, viewMonth, 1));
   document.getElementById("summary-title").textContent = `Итоги: ${monthName}`;
   const prefix = key(viewYear, viewMonth, 1).slice(0, 8);
   const keys = doneKeys().filter((k) => k.startsWith(prefix));
@@ -1468,7 +1468,7 @@ function renderSummary(total) {
     const first = dateFromKey(keys[0]), last = dateFromKey(keys[keys.length - 1]);
     const avg = Math.round((last - first) / MS_DAY) / (keys.length - 1);
     const v = Math.round(avg * 10) / 10;
-    document.getElementById("sum-gap").textContent = `${String(v).replace(".", ",")} ${Number.isInteger(v) ? plural(v, ["день", "дня", "дней"]) : "дня"}`;
+    document.getElementById("sum-gap").textContent = `${fmt1(v)} ${Number.isInteger(v) ? plural(v, ["день", "дня", "дней"]) : "дня"}`;
   } else {
     document.getElementById("sum-gap").textContent = "—";
   }
@@ -1560,7 +1560,7 @@ function render() {
   document.getElementById("year-percent").textContent = percentYear + "%";
   setRing("month-ring", percentMonth);
   setRing("year-ring", percentYear);
-  const monthLabel = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1));
+  const monthLabel = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1)).replace(/\s*г\.?$/, "");
   document.getElementById("month-title").textContent = monthLabel;
   document.getElementById("month-picker").value = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
   document.getElementById("month-count").textContent = `${doneThisMonth}/${monthlyGoal}`;

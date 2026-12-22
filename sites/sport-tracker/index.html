@@ -500,6 +500,16 @@
     <h2>Цели</h2>
   <div class="goal-rows">
     <div class="goal-row">
+      <span class="name">Отдых между подходами</span>
+      <button class="stepper" id="rest-dec" aria-label="Меньше отдыха">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+      <span class="goal-value" id="rest-value">90 с</span>
+      <button class="stepper" id="rest-inc" aria-label="Больше отдыха">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="goal-row">
       <span class="name">Тренировок в неделю <b id="week-goal-count">0/3</b></span>
       <button class="stepper" id="week-goal-dec" aria-label="Уменьшить цель на неделю">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>
@@ -556,6 +566,19 @@
   </div>
 </div>
 
+<div class="rest-bar" id="rest-bar" hidden role="timer" aria-live="polite">
+  <div class="rest-main">
+    <span class="rest-l">Отдых</span>
+    <b class="rest-t" id="rest-t">1:30</b>
+    <span class="rest-next" id="rest-next"></span>
+  </div>
+  <div class="rest-ring"><i id="rest-fill"></i></div>
+  <div class="rest-btns">
+    <button type="button" id="rest-minus" aria-label="Минус 15 секунд">−15</button>
+    <button type="button" id="rest-plus" aria-label="Плюс 15 секунд">+15</button>
+    <button type="button" id="rest-skip">Пропустить</button>
+  </div>
+</div>
 <script src="./i18n.js"></script>
 <script src="./i18n-dict.js"></script>
 <script src="./anatomy.js"></script>

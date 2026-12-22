@@ -471,6 +471,47 @@ function stopSetTimer(save = true) {
   else renderDayPlan();
 }
 
+// ---------- rest between sets: starts after each set except the last one of an exercise ----------
+const LS_REST = "sport.rest";
+let restSec = Number(localStorage.getItem(LS_REST)) || 90;
+let rest = null;
+function paintRestSetting() { const v = document.getElementById("rest-value"); if (v) v.textContent = `${restSec} с`; }
+function changeRestSetting(d) { restSec = Math.max(15, Math.min(600, restSec + d)); localStorage.setItem(LS_REST, String(restSec)); paintRestSetting(); }
+document.getElementById("rest-dec").addEventListener("click", () => changeRestSetting(-15));
+document.getElementById("rest-inc").addEventListener("click", () => changeRestSetting(15));
+paintRestSetting();
+function restTick() {
+  if (!rest) return;
+  const left = Math.ceil((rest.end - Date.now()) / 1000);
+  document.getElementById("rest-t").textContent = fmtClock(Math.max(0, left));
+  document.getElementById("rest-fill").style.width = `${Math.max(0, Math.min(100, (left / rest.total) * 100))}%`;
+  if (left === 10 && !rest.s10) { rest.s10 = true; setTimerSay("Десять секунд"); }
+  if (left <= 3 && left > 0 && rest.last !== left) { rest.last = left; beep(880, 90); }
+  if (left <= 0) {
+    beep(1200, 400); buzz([250, 120, 250]);
+    setTimerSay(rest.next ? `Отдых окончен. ${rest.next}` : "Отдых окончен");
+    stopRest();
+  }
+}
+function startRest(nextLabel) {
+  stopRest();
+  rest = { end: Date.now() + restSec * 1000, total: restSec, next: nextLabel };
+  document.getElementById("rest-next").textContent = nextLabel ? `далее: ${nextLabel}` : "";
+  document.getElementById("rest-bar").hidden = false;
+  rest.iv = setInterval(restTick, 250);
+  if (typeof keepAwake === "function") keepAwake(true);
+  restTick();
+}
+function stopRest() {
+  if (!rest) return;
+  clearInterval(rest.iv); rest = null;
+  document.getElementById("rest-bar").hidden = true;
+  if (typeof keepAwake === "function" && !setTimer) keepAwake(false);
+}
+document.getElementById("rest-skip").addEventListener("click", stopRest);
+document.getElementById("rest-plus").addEventListener("click", () => { if (rest) { rest.end += 15000; rest.total += 15; restTick(); } });
+document.getElementById("rest-minus").addEventListener("click", () => { if (rest) { rest.end -= 15000; restTick(); } });
+
 // one row = one set: tick + weight + reps, written straight into the log
 function setRow(k, it, i, got, extra) {
   const ex = exInfo(it.exId), isDone = i < got.length, key = `${k}|${it.exId}|${i}`;
@@ -549,6 +590,10 @@ function setRow(k, it, i, got, extra) {
     rows.forEach((r) => delete planDraft[`${k}|${it.exId}|${r.dataset.i}`]);
     addSets(k, it.exId, sets, { quiet: true });
     afterSetChange();
+    // rest before the next set of the same exercise; none after its last set
+    const nowDone = loggedSets(k, it.exId).length;
+    if (nowDone < it.sets && k === todayKey) startRest(`${ex.name}, подход ${nowDone + 1}`);
+    else stopRest();
   });
   return row;
 }

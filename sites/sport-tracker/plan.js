@@ -13,17 +13,38 @@ const GOALS = [
   { id: "run10", name: "10 км", desc: "Пробежать 10 км быстрее", tpl: "run10", phases: [["База", 12], ["Объём", 12], ["Скорость", 12], ["Пик", 8], ["Восстановление", 8]] },
   { id: "half", name: "Полумарафон", desc: "Подготовка к 21,1 км", tpl: "half", phases: [["База", 12], ["Объём", 16], ["Темп", 12], ["Подводка", 4], ["Восстановление", 8]] },
   { id: "fit", name: "Общая форма", desc: "Сила, выносливость и здоровье", tpl: "full3", phases: [["База", 12], ["Развитие", 16], ["Сила", 8], ["Поддержание", 12], ["Восстановление", 4]] },
+  // women-focused: full-body with extra lower-body/glute volume (hip thrust + RDL + squat + lunge every session) —
+  // the pattern most women's programs converge on (StrengthLog, Muscle & Strength, "Strong Curves"), built on standard hypertrophy periodization
+  { id: "women_glute", name: "Женская: фулбоди + ягодицы", aud: "women", desc: "Фулбоди с акцентом на ягодицы и ноги, плюс верх тела", tpl: "women_glute", phases: [["База", 8], ["Гипертрофия", 16], ["Сила", 8], ["Гипертрофия", 12], ["Восстановление", 8]] },
+  // men-focused: classic Push/Pull/Legs — the most common split for mass + strength (StrengthLog, BarBend, Men's Health)
+  { id: "men_ppl", name: "Мужская: Push/Pull/Legs", aud: "men", desc: "Классический сплит тяни-толкай-ноги на массу и силу", tpl: "ppl", phases: [["База", 8], ["Гипертрофия", 16], ["Сила", 8], ["Гипертрофия", 12], ["Восстановление", 8]] },
+  // teen/adolescent: technique-first, moderate reps, no near-max loads, full-body, built-in rest days —
+  // follows the NSCA youth resistance training position stand (supervised, age-appropriate load, no 1RM maxing out)
+  { id: "teen_fit", name: "Подростковая: лёгкая фулбоди", aud: "teen", desc: "Техника и лёгкие веса, без форсирования нагрузки — безопасно для растущего организма", tpl: "teen_full", phases: [["Техника", 12], ["Развитие-подр", 16], ["Сила-подр", 12], ["Поддержание-подр", 12]] },
 ];
 const GOAL_BY_ID = Object.fromEntries(GOALS.map((g) => [g.id, g]));
-const PHASE_COLORS = { "База": "#5B8DEF", "Сила": "#E0A458", "Пик": "#E57A6A", "Поддержание": "#45B8A6", "Восстановление": "#8B93A3", "Гипертрофия": "#B07FE0", "Жиросжигание": "#E0A458", "Развитие": "#45B8A6", "Объём": "#45B8A6", "Скорость": "#E57A6A", "Темп": "#E0A458", "Подводка": "#B07FE0" };
+const PHASE_COLORS = {
+  "База": "#5B8DEF", "Сила": "#E0A458", "Пик": "#E57A6A", "Поддержание": "#45B8A6", "Восстановление": "#8B93A3", "Гипертрофия": "#B07FE0", "Жиросжигание": "#E0A458", "Развитие": "#45B8A6", "Объём": "#45B8A6", "Скорость": "#E57A6A", "Темп": "#E0A458", "Подводка": "#B07FE0",
+  "Техника": "#45B8A6", "Развитие-подр": "#5B8DEF", "Сила-подр": "#E0A458", "Поддержание-подр": "#8B93A3",
+};
 // sets × reps @ % of estimated 1RM
 const SCHEME = {
   "База": { s: 4, r: 10, pct: 0.65 }, "Гипертрофия": { s: 4, r: 8, pct: 0.72 }, "Жиросжигание": { s: 4, r: 12, pct: 0.62 },
   "Развитие": { s: 4, r: 8, pct: 0.70 }, "Сила": { s: 4, r: 5, pct: 0.80 }, "Пик": { s: 5, r: 3, pct: 0.87 },
   "Поддержание": { s: 4, r: 6, pct: 0.75 }, "Восстановление": { s: 4, r: 10, pct: 0.55 },
   "Объём": { s: 4, r: 8, pct: 0.70 }, "Скорость": { s: 4, r: 6, pct: 0.75 }, "Темп": { s: 4, r: 6, pct: 0.75 }, "Подводка": { s: 4, r: 5, pct: 0.70 },
+  // teen phases: capped well short of near-maximal loads, higher reps, lower volume per NSCA youth guidance
+  "Техника": { s: 3, r: 12, pct: 0.5 }, "Развитие-подр": { s: 3, r: 12, pct: 0.55 }, "Сила-подр": { s: 3, r: 10, pct: 0.6 }, "Поддержание-подр": { s: 3, r: 12, pct: 0.5 },
 };
 const BLOCK_MULT = [0.97, 1.0, 1.03, 0.85]; // week 4 of every block = deload
+// extra age-based safety damper applied only for the teen audience, on top of the SCHEME pct above
+function teenAgeFactor(age) {
+  if (age == null) return 0.85;
+  if (age <= 12) return 0.6;
+  if (age <= 14) return 0.75;
+  if (age <= 16) return 0.85;
+  return 0.95;
+}
 
 // Programs. Each session: strength items (exercise ids) or a run.
 const TEMPLATES = [
@@ -45,8 +66,31 @@ const TEMPLATES = [
   { id: "hybrid", name: "Гибрид: сила + бег", days: [0, 1, 3, 5], sessions: [
     { title: "Фулбоди A", items: ["squat", "bench", "row", "plank"] }, { title: "Лёгкий бег", run: "easy" },
     { title: "Фулбоди B", items: ["deadlift", "ohp", "pullup", "crunch"] }, { title: "Длинная пробежка", run: "long" }] },
+  // women-focused full-body: every session carries hip-thrust + RDL + squat/lunge for glute volume, plus upper-body pull/push
+  { id: "women_glute", name: "Женская: фулбоди + ягодицы", days: [0, 2, 4], sessions: [
+    { title: "Фулбоди A", items: ["hipthrust", "squat", "dbrow", "plank"] },
+    { title: "Фулбоди B", items: ["rdl", "lunge", "ohp", "crunch"] },
+    { title: "Фулбоди C", items: ["hipthrust", "pushup", "curl", "calf"] }] },
+  // men-focused classic Push / Pull / Legs split (3×/week: one of each)
+  { id: "ppl", name: "Push/Pull/Legs", days: [0, 2, 4], sessions: [
+    { title: "Push (грудь, плечи, трицепс)", items: ["bench", "ohp", "dips", "triceps"] },
+    { title: "Pull (спина, бицепс)", items: ["row", "pullup", "cablerow", "curl"] },
+    { title: "Legs (ноги)", items: ["squat", "rdl", "lunge", "calf"] }] },
+  // teen/adolescent: full-body, technique-first, bodyweight-leaning, built-in rest days between sessions
+  { id: "teen_full", name: "Подростковая фулбоди", days: [0, 2, 4], sessions: [
+    { title: "Техника A", items: ["squat", "pushup", "dbrow", "plank"] },
+    { title: "Техника B", items: ["lunge", "crunch", "pullup", "calf"] }] },
 ];
 const TPL_BY_ID = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]));
+// which goals are offered for a given audience: "women"/"men" add their own programs on top of the general ones;
+// "teen" is restricted to teen-safe programs only, so a young person is never offered a near-max-load phase
+function goalsForAudience(aud) {
+  if (aud === "teen") return GOALS.filter((g) => g.aud === "teen");
+  if (aud === "women") return GOALS.filter((g) => !g.aud || g.aud === "women");
+  if (aud === "men") return GOALS.filter((g) => !g.aud || g.aud === "men");
+  return GOALS.filter((g) => !g.aud);
+}
+const AUDIENCES = [["any", "Не уточнять"], ["women", "Женщина"], ["men", "Мужчина"], ["teen", "Подросток"]];
 
 // ---------- calendar maths ----------
 const addDaysKey = (k, n) => { const d = dateFromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
@@ -136,7 +180,8 @@ function plannedSession(k) {
     const e1 = bestE1rm(id);
     const reps = id === "deadlift" && tpl.fixed ? 5 : sc.r;
     const s = id === "deadlift" && tpl.fixed ? 1 : sets;
-    return { exId: id, sets: s, r: reps, w: e1 ? round25(e1 * sc.pct * BLOCK_MULT[info.blockWeek] * adj.f) : null };
+    const teenF = plan.audience === "teen" ? teenAgeFactor(plan.age) : 1;
+    return { exId: id, sets: s, r: reps, w: e1 ? round25(e1 * sc.pct * teenF * BLOCK_MULT[info.blockWeek] * adj.f) : null };
   });
   return { k, info, title: sess.title, items, adj };
 }
@@ -357,14 +402,44 @@ function renderPlan() {
   root.appendChild(act);
 }
 function renderBuilder(root) {
-  if (!draft) draft = { goal: "strength", template: "s55", days: [...TPL_BY_ID.s55.days], start: nextMondayKey() };
+  if (!draft) draft = { audience: "any", age: null, goal: "strength", template: "s55", days: [...TPL_BY_ID.s55.days], start: nextMondayKey() };
   const p = h("section", "panel");
   p.append(h("div", "plan-title", "План на год"), h("p", "twin-intro", "Выберите цель и программу — приложение разложит год на фазы по 4 недели (3 недели нагрузки и неделя разгрузки), подставит веса из вашей истории и будет подстраиваться под пропуски и прогресс."));
+
+  p.append(h("div", "field-label", "Для кого программа"));
+  p.appendChild(chipRow(AUDIENCES, (id) => draft.audience === id, (id) => {
+    draft.audience = id;
+    if (id !== "teen") draft.age = null;
+    const list = goalsForAudience(id);
+    if (!list.some((g) => g.id === draft.goal)) {
+      draft.goal = list[0].id;
+      draft.template = GOAL_BY_ID[draft.goal].tpl;
+      draft.days = [...TPL_BY_ID[draft.template].days];
+    }
+    renderPlan();
+  }));
+  if (draft.audience === "women") p.appendChild(h("div", "hint", "Добавлены женские программы с акцентом на ягодицы и ноги — выбор остальных целей тоже доступен."));
+  if (draft.audience === "men") p.appendChild(h("div", "hint", "Добавлена мужская программа Push/Pull/Legs — выбор остальных целей тоже доступен."));
+  if (draft.audience === "teen") {
+    p.appendChild(h("div", "hint", "Для подростков доступна только облегчённая программа: техника и умеренные веса, без предельных нагрузок (рекомендации NSCA по тренировкам детей и подростков)."));
+    p.append(h("div", "field-label", "Возраст"));
+    const ageInp = document.createElement("input");
+    ageInp.type = "number"; ageInp.min = "10"; ageInp.max = "17"; ageInp.step = "1"; ageInp.className = "plan-date";
+    ageInp.placeholder = "Возраст (10–17)";
+    ageInp.value = draft.age ?? "";
+    ageInp.addEventListener("change", () => { const v = Number(ageInp.value); draft.age = v >= 10 && v <= 17 ? v : null; });
+    p.appendChild(ageInp);
+    p.appendChild(h("div", "hint", "Чем младше возраст, тем мягче будут подставляться веса — программа не позволит разгоняться к предельным весам."));
+  }
+
+  const goalsList = goalsForAudience(draft.audience);
   p.append(h("div", "field-label", "Цель"));
-  p.appendChild(chipRow(GOALS.map((g) => [g.id, g.name]), (id) => draft.goal === id, (id) => { draft.goal = id; draft.template = GOAL_BY_ID[id].tpl; draft.days = [...TPL_BY_ID[draft.template].days]; renderPlan(); }));
+  p.appendChild(chipRow(goalsList.map((g) => [g.id, g.name]), (id) => draft.goal === id, (id) => { draft.goal = id; draft.template = GOAL_BY_ID[id].tpl; draft.days = [...TPL_BY_ID[draft.template].days]; renderPlan(); }));
   p.appendChild(h("div", "hint", GOAL_BY_ID[draft.goal].desc));
   p.append(h("div", "field-label", "Программа"));
-  p.appendChild(chipRow(TEMPLATES.map((t) => [t.id, t.name]), (id) => draft.template === id, (id) => { draft.template = id; draft.days = [...TPL_BY_ID[id].days]; renderPlan(); }));
+  // for a teen, only the teen-safe template is offered here too, so switching "Программа" can't bring back a near-max-load split
+  const tplList = draft.audience === "teen" ? TEMPLATES.filter((t) => t.id === "teen_full") : TEMPLATES;
+  p.appendChild(chipRow(tplList.map((t) => [t.id, t.name]), (id) => draft.template === id, (id) => { draft.template = id; draft.days = [...TPL_BY_ID[id].days]; renderPlan(); }));
   const tpl = TPL_BY_ID[draft.template];
   p.appendChild(h("div", "hint", tpl.sessions.map((s) => s.run ? s.title : `${s.title}: ${s.items.map((i) => exInfo(i).name.toLowerCase()).join(", ")}`).join(" · ")));
   p.append(h("div", "field-label", `Дни тренировок · ${draft.days.length} в неделю`));
@@ -382,7 +457,7 @@ function renderBuilder(root) {
   const go = h("button", "settings-close", plan ? "Сохранить изменения" : "Построить план на год"); go.type = "button";
   go.addEventListener("click", () => {
     const old = plan;
-    plan = { goal: draft.goal, template: draft.template, days: draft.days, start: draft.start, created: todayKey };
+    plan = { goal: draft.goal, template: draft.template, days: draft.days, start: draft.start, created: todayKey, audience: draft.audience, age: draft.age };
     draft = null; savePlan(); render();
     showToast("План на год построен", () => { plan = old; savePlan(); render(); });
   });

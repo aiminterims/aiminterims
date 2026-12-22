@@ -279,7 +279,10 @@ function renderDaySets() {
   const box = document.getElementById("day-sets");
   if (!box || !dayKey) return;
   box.innerHTML = "";
-  (setsLog[dayKey] || []).forEach((e) => {
+  // on a plan day the planned exercises live in the checklist above; here only the rest
+  const ps = typeof plannedSession === "function" ? plannedSession(dayKey) : null;
+  const planned = new Set(ps && ps.items ? ps.items.map((it) => it.exId) : []);
+  (setsLog[dayKey] || []).filter((e) => !planned.has(e.ex)).forEach((e) => {
     const row = document.createElement("div"); row.className = "dset";
     const name = document.createElement("button"); name.type = "button"; name.className = "dset-name ex-link"; name.textContent = exInfo(e.ex).name;
     name.setAttribute("aria-label", `История: ${exInfo(e.ex).name}`);

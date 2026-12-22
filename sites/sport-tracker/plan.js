@@ -422,48 +422,117 @@ function exNameBtn(id, cls = "ex-link") {
   return b;
 }
 function afterSetChange() { renderDaySets(); syncDayDone(); renderDayPlan(); }
+const planDraft = {}, planExtra = {};
+function updateSet(k, exId, i, vals) {
+  const e = (setsLog[k] || []).find((x) => x.ex === exId);
+  if (!e || !e.sets[i]) return;
+  e.sets[i] = { ...e.sets[i], ...vals };
+  saveSets(); render();
+}
+// one row = one set: tick + weight + reps, written straight into the log
+function setRow(k, it, i, got, extra) {
+  const ex = exInfo(it.exId), isDone = i < got.length, key = `${k}|${it.exId}|${i}`;
+  const planned = plannedSetOf(it);
+  // value shown: logged → own draft → previous row (logged or draft) → plan
+  const prev = (j) => (j < 0 ? null : j < got.length ? got[j] : planDraft[`${k}|${it.exId}|${j}`] || prev(j - 1));
+  const v = isDone ? got[i] : planDraft[key] || (i > 0 ? prev(i - 1) : null) || planned;
+  const row = h("div", "pl-set" + (isDone ? " on" : "") + (extra ? " extra" : ""));
+  const chk = h("button", "pl-check"); chk.type = "button";
+  chk.innerHTML = isDone ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : "";
+  chk.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: ${isDone ? "выполнено, снять отметку" : "отметить выполненным"}`);
+  chk.setAttribute("aria-pressed", isDone ? "true" : "false");
+  const lab = h("span", "pl-set-n", extra ? `${i + 1} · доп.` : `Подход ${i + 1}`);
+  row.append(chk, lab);
+  const fields = h("span", "pl-fields");
+  const mkIn = (field, unit, step, val) => {
+    const wrap = h("label", "pl-in");
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.inputMode = field === "w" ? "decimal" : "numeric"; inp.min = "0"; inp.step = step;
+    inp.value = val ?? ""; inp.dataset.f = field;
+    inp.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: ${unit}`);
+    inp.addEventListener("focus", () => inp.select());
+    inp.addEventListener("change", () => {
+      const num = inp.value === "" ? null : Number(inp.value);
+      if (isDone) updateSet(k, it.exId, i, { [field]: num });
+      else {
+        planDraft[key] = { ...(planDraft[key] || v), [field]: num };
+        // carry the new value down to the next sets that were not touched yet
+        row.parentElement.querySelectorAll(".pl-set:not(.on)").forEach((r) => {
+          const j = Number(r.dataset.i);
+          if (j > i && !planDraft[`${k}|${it.exId}|${j}`]) { const o = r.querySelector(`input[data-f="${field}"]`); if (o) o.value = inp.value; }
+        });
+      }
+    });
+    wrap.append(inp, h("span", "pl-unit", unit));
+    fields.appendChild(wrap);
+    return inp;
+  };
+  if (ex.kind === "time" || planned.t != null) mkIn("t", "с", "5", v.t ?? planned.t);
+  else {
+    if (ex.kind !== "bw" || v.w != null) mkIn("w", "кг", "0.5", v.w);
+    mkIn("r", "повт.", "1", v.r);
+  }
+  row.appendChild(fields);
+  row.dataset.i = i;
+  const readRow = (r) => {
+    const o = {};
+    r.querySelectorAll("input").forEach((inp) => { if (inp.value !== "") o[inp.dataset.f] = Number(inp.value); });
+    return o;
+  };
+  chk.addEventListener("click", () => {
+    if (isDone) { removeSet(k, it.exId, i); delete planDraft[key]; renderDayPlan(); syncDayDone(); return; }
+    // log this set and any unticked ones above it, with the values typed in each row
+    const rows = [...row.parentElement.querySelectorAll(".pl-set")].filter((r) => !r.classList.contains("on") && Number(r.dataset.i) <= i);
+    const sets = rows.map(readRow).filter((o) => Object.keys(o).length);
+    if (!sets.length) { showToast("Укажите вес или повторы"); return; }
+    rows.forEach((r) => delete planDraft[`${k}|${it.exId}|${r.dataset.i}`]);
+    addSets(k, it.exId, sets, { quiet: true });
+    afterSetChange();
+  });
+  return row;
+}
+let planDayShown = null;
+document.getElementById("day-other").addEventListener("click", () => {
+  const w = document.getElementById("day-sets-wrap"); w.dataset.open = "1"; renderDayPlan();
+  document.getElementById("set-ex").focus();
+});
 function renderDayPlan() {
   const box = document.getElementById("day-plan");
   if (!box) return;
+  if (planDayShown !== dayKey) { planDayShown = dayKey; const w = document.getElementById("day-sets-wrap"); if (w) w.dataset.open = ""; }
   box.innerHTML = "";
   const pr = dayKey ? planProgress(dayKey) : null;
+  const other = document.getElementById("day-other"), wrap = document.getElementById("day-sets-wrap");
+  const strength = pr && !pr.ps.run;
+  if (other && wrap) {
+    const extraLogged = strength && (setsLog[dayKey] || []).some((e) => !pr.ps.items.some((it) => it.exId === e.ex));
+    other.hidden = !strength || extraLogged || wrap.dataset.open === "1";
+    wrap.hidden = strength && !extraLogged && wrap.dataset.open !== "1";
+    document.getElementById("day-sets-label").textContent = strength ? "Другие упражнения" : "Подходы";
+  }
   if (!pr) { box.hidden = true; return; }
   const ps = pr.ps, k = dayKey;
   box.hidden = false;
   box.append(h("div", "field-label", `По плану · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""}`), h("div", "dp-title", ps.title));
-  // progress
   const pg = h("div", "dp-progress");
   const all = pr.done >= pr.total;
   pg.append(h("span", all ? "dp-pg-t ok" : "dp-pg-t", ps.run ? (all ? "Выполнено" : "Не выполнено") : all ? "Все подходы выполнены" : `Сделано ${pr.done} из ${pr.total} подходов`));
   const bar = h("div", "dp-bar"); const fill = h("i", ""); fill.style.width = `${Math.round((pr.done / pr.total) * 100)}%`; bar.appendChild(fill); pg.appendChild(bar);
   box.appendChild(pg);
-  if (ps.run) {
-    box.appendChild(h("div", "dp-line", sessionLines(ps)[0]));
-  } else {
+  if (ps.run) box.appendChild(h("div", "dp-line", sessionLines(ps)[0]));
+  else {
     ps.items.forEach((it) => {
-      const ex = exInfo(it.exId), got = loggedSets(k, it.exId);
+      const got = loggedSets(k, it.exId), ek = `${k}|${it.exId}`;
       const blk = h("div", "pl-ex" + (got.length >= it.sets ? " done" : ""));
       const head = h("div", "pl-ex-head");
       head.append(exNameBtn(it.exId), h("span", "pl-ex-count", `${Math.min(got.length, it.sets)}/${it.sets}`));
       if (typeof has3D === "function" && has3D(it.exId)) head.appendChild(demoBtn(it.exId));
       blk.appendChild(head);
-      const target = plannedSetOf(it);
-      for (let i = 0; i < Math.max(it.sets, got.length); i++) {
-        const isDone = i < got.length, extra = i >= it.sets;
-        const row = h("button", "pl-set" + (isDone ? " on" : "") + (extra ? " extra" : "")); row.type = "button";
-        const box2 = h("span", "pl-check"); box2.innerHTML = isDone ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : "";
-        const lab = h("span", "pl-set-n", extra ? `Подход ${i + 1} · сверх плана` : `Подход ${i + 1}`);
-        const val = h("span", "pl-set-v", isDone ? setLabel(got[i]) : setLabel(target));
-        row.append(box2, lab, val);
-        row.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: ${val.textContent}, ${isDone ? "выполнено" : "не выполнено"}`);
-        row.addEventListener("click", () => {
-          if (isDone) { removeSet(k, it.exId, i); renderDayPlan(); syncDayDone(); return; }
-          const n = i + 1 - got.length;
-          addSets(k, it.exId, Array.from({ length: n }, () => plannedSetOf(it)), { quiet: true });
-          afterSetChange();
-        });
-        blk.appendChild(row);
-      }
+      const n = Math.max(it.sets + (planExtra[ek] || 0), got.length);
+      for (let i = 0; i < n; i++) blk.appendChild(setRow(k, it, i, got, i >= it.sets));
+      const more = h("button", "pl-more", "+ подход"); more.type = "button";
+      more.addEventListener("click", () => { planExtra[ek] = Math.max(planExtra[ek] || 0, got.length - it.sets) + 1; renderDayPlan(); });
+      blk.appendChild(more);
       box.appendChild(blk);
     });
   }
@@ -471,13 +540,13 @@ function renderDayPlan() {
     const b = h("button", "ghost-btn dp-go", pr.done ? "Отметить остальное выполненным" : "Выполнено по плану"); b.type = "button";
     b.addEventListener("click", () => {
       if (ps.run) executePlan(k);
-      else ps.items.forEach((it) => { const n = it.sets - loggedSets(k, it.exId).length; if (n > 0) addSets(k, it.exId, Array.from({ length: n }, () => plannedSetOf(it)), { quiet: true }); });
+      else box.querySelectorAll(".pl-ex").forEach((blk) => { const c = [...blk.querySelectorAll(".pl-set:not(.on) .pl-check")].pop(); if (c) c.click(); });
       dayDraft.done = true; if (!dayDraft.type && details[k]?.type) dayDraft.type = details[k].type;
       renderDaySheet(); afterSetChange();
     });
     box.appendChild(b);
   }
-  box.appendChild(h("div", "hint dp-hint", ps.run ? "" : "Отмечайте подходы по мере выполнения. Вес и повторы можно поменять ниже, в «Подходах»."));
+  if (!ps.run) box.appendChild(h("div", "hint dp-hint", "Впишите вес и повторы и поставьте галочку — подход запишется. Значение можно поправить и после отметки."));
 }
 
 // medals for the plan

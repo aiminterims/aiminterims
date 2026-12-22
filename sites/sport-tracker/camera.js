@@ -277,10 +277,10 @@ function stopCamera(keepScreen) {
 }
 function startCount() {
   resetCount();
-  let n = 3;
+  let n = 5; // 5 seconds to get to the machine
   $("cam-go").disabled = true;
   const tick = () => {
-    if (n > 0) { $("cam-hint").textContent = String(n); camSay(String(n), true); n--; setTimeout(tick, 900); return; }
+    if (n > 0) { $("cam-hint").textContent = String(n); camSay(String(n), true); n--; setTimeout(tick, 1000); return; }
     camRunning = true; $("cam-go").disabled = false; $("cam-go").textContent = "Стоп";
     $("cam-hint").textContent = "Начинайте"; camSay("Начинайте", true);
     if (typeof keepAwake === "function") keepAwake(true);
@@ -329,6 +329,45 @@ function saveCamSet() {
   camSay("Подход записан", true);
   resetCount();
 }
+// ---------- voice commands on the camera screen: «старт», «стоп», «запиши» ----------
+const CAM_WORDS = {
+  ru: { start: /(^|\s)(старт|начали|поехали|начать)(\s|$)/, stop: /(^|\s)(стоп|хватит|закончил)(\s|$)/, save: /(^|\s)(запиши|записать|сохрани)(\s|$)/ },
+  en: { start: /(^|\s)(start|go)(\s|$)/, stop: /(^|\s)(stop|done)(\s|$)/, save: /(^|\s)(save|log it)(\s|$)/ },
+  it: { start: /(^|\s)(start|via|vai)(\s|$)/, stop: /(^|\s)(stop|basta|fine)(\s|$)/, save: /(^|\s)(salva|registra)(\s|$)/ },
+};
+let camRec = null, camRecOn = false, camRecLast = 0;
+function camVoiceStatus(t) { const el = $("cam-voice"); if (el) el.textContent = t; }
+function camVoiceStart() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { camVoiceStatus(""); return; }
+  if (camRecOn) return;
+  camRecOn = true;
+  const W = CAM_WORDS[typeof LANG !== "undefined" ? LANG : "ru"] || CAM_WORDS.ru;
+  const listen = () => {
+    if (!camRecOn || $("cam-screen").hidden) return;
+    camRec = new SR();
+    camRec.lang = typeof SPEECH_LOCALE !== "undefined" ? SPEECH_LOCALE : "ru-RU";
+    camRec.continuous = true; camRec.interimResults = true; camRec.maxAlternatives = 3;
+    camRec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const alts = [...e.results[i]].map((a) => " " + a.transcript.toLowerCase().replace(/[.,!?]/g, " ").trim() + " ");
+        const now = Date.now();
+        if (now - camRecLast < 2000) continue;
+        const hit = (re) => alts.some((t) => re.test(t));
+        if (!camRunning && hit(W.start) && !$("cam-go").disabled) { camRecLast = now; startCount(); }
+        else if (camRunning && hit(W.stop)) { camRecLast = now; stopCount(); }
+        else if (!camRunning && hit(W.save) && !$("cam-save").disabled) { camRecLast = now; saveCamSet(); }
+      }
+    };
+    camRec.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { camRecOn = false; camVoiceStatus("Голосовые команды: разрешите микрофон"); }
+    };
+    camRec.onend = () => { if (camRecOn && !$("cam-screen").hidden) setTimeout(listen, 250); };
+    try { camRec.start(); camVoiceStatus("🎙 Скажите «Старт» — через 5 секунд начнётся подход. «Стоп» — закончить, «Запиши» — сохранить"); } catch (err) { setTimeout(listen, 1000); }
+  };
+  listen();
+}
+function camVoiceStop() { camRecOn = false; try { camRec && camRec.abort(); } catch (e) {} camRec = null; }
 function openCamera(exId) {
   if (typeof hideToast === "function") hideToast();
   if (exId && CAM_BY_ID[exId]) camEx = CAM_BY_ID[exId];
@@ -337,8 +376,9 @@ function openCamera(exId) {
   $("cam-hint").textContent = "";
   if (!navigator.mediaDevices?.getUserMedia) { $("cam-status").textContent = "Камера доступна только в Chrome на телефоне."; return; }
   startCamera();
+  camVoiceStart();
 }
-function closeCamera() { if (camRunning) stopCount(); stopCamera(false); $("cam-screen").hidden = true; }
+function closeCamera() { camVoiceStop(); if (camRunning) stopCount(); stopCamera(false); $("cam-screen").hidden = true; }
 $("cam-close").addEventListener("click", closeCamera);
 $("cam-flip").addEventListener("click", () => { camFacing = camFacing === "user" ? "environment" : "user"; startCamera(); });
 $("cam-go").addEventListener("click", () => { if (camRunning) stopCount(); else startCount(); });

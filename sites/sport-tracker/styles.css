@@ -1259,3 +1259,5 @@ html:not([lang="ru"]) .mic-fab { display: none !important; }
 .pl-set:not(.on) .pl-in input { color: var(--ink-dim); font-weight: 500; }
 .pl-more { display: block; margin: 4px 0 2px auto; border: 0; background: none; color: var(--accent); font: 600 12.5px/1 inherit; padding: 8px 2px; cursor: pointer; }
 .day-other { width: 100%; margin: 4px 0 12px; }
+
+.cam-voice { margin: 2px 16px 6px; font-size: 12.5px; color: var(--accent); text-align: center; min-height: 1em; }

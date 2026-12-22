@@ -212,18 +212,18 @@ function suggestNext(id) {
   const last = ss[ss.length - 1].sets, st = sessionStats(last);
   if (ex.kind === "time" || st.maxT) {
     const t = (st.maxT || 30) + 15;
-    return { sets: last.map(() => ({ t })), why: "добавьте 15 секунд" };
+    return { sets: Array.from({ length: Math.max(4, last.length) }, () => ({ t })), why: "добавьте 15 секунд" };
   }
   const working = st.topW != null ? st.atTop : last;
   const target = Math.max(...working.map((x) => x.r || 0));
   const allHit = working.every((x) => (x.r || 0) >= target) && target > 0;
-  const n = working.length;
+  const n = Math.max(4, working.length); // standard: 4 sets
   if (st.topW == null) { // bodyweight
     if (target >= 15 && ex.inc) return { sets: Array.from({ length: n }, () => ({ w: ex.inc * 2, r: 8 })), why: "много повторов — пора добавить отягощение" };
     if (!allHit) return { sets: Array.from({ length: n }, () => ({ r: target })), why: "доделайте все подходы на это число повторов" };
     return { sets: Array.from({ length: n }, () => ({ r: target + 1 })), why: "добавьте по одному повтору" };
   }
-  if (!target) return { sets: working.map((x) => ({ w: x.w, r: null })), why: "запишите повторы, чтобы приложение могло подсказать" };
+  if (!target) return { sets: Array.from({ length: n }, (_, i) => ({ w: (working[i] || working[working.length - 1]).w, r: null })), why: "запишите повторы, чтобы приложение могло подсказать" };
   if (allHit && target >= 12) return { sets: Array.from({ length: n }, () => ({ w: st.topW + ex.inc, r: 8 })), why: "повторов уже 12 — повышаем вес и начинаем с 8" };
   if (allHit) return { sets: Array.from({ length: n }, () => ({ w: st.topW + (ex.inc || 2.5), r: target })), why: `все подходы выполнены — добавьте ${fmt1(ex.inc || 2.5)} кг` };
   return { sets: Array.from({ length: n }, () => ({ w: st.topW, r: target })), why: "вес оставьте, добейте все подходы до плана" };
@@ -336,7 +336,7 @@ function prefillFromSuggestion() {
     if (set.w == null && ex.kind !== "time") delete set.w;
     addSets(dayKey, id, Array.from({ length: n }, () => ({ ...set })), { quiet: true });
     ["set-w", "set-r"].forEach((f) => { document.getElementById(f).value = ""; });
-    document.getElementById("set-n").value = 1;
+    document.getElementById("set-n").value = 4;
     const cmp = compareToPrev(id, dayKey);
     document.getElementById("set-hint").textContent = cmp && cmp.record ? `${ex.name}: новый рекорд!` : `${ex.name}: записано`;
     renderDaySets(); syncDayDone();

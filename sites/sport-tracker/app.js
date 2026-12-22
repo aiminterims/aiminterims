@@ -104,7 +104,7 @@ function openDay(k) {
   document.getElementById("day-note").value = details[k]?.note || "";
   renderDaySheet();
   ["set-ex", "set-w", "set-r"].forEach((f) => { document.getElementById(f).value = ""; });
-  document.getElementById("set-n").value = 1;
+  document.getElementById("set-n").value = 4;
   document.getElementById("set-hint").textContent = "Или скажите тренеру: «Жим лёжа 60 на 10, три подхода»";
   try { renderDaySets(); } catch {}
   try { renderDayPlan(); } catch {}

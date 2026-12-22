@@ -18,10 +18,10 @@ const GOAL_BY_ID = Object.fromEntries(GOALS.map((g) => [g.id, g]));
 const PHASE_COLORS = { "База": "#5B8DEF", "Сила": "#E0A458", "Пик": "#E57A6A", "Поддержание": "#45B8A6", "Восстановление": "#8B93A3", "Гипертрофия": "#B07FE0", "Жиросжигание": "#E0A458", "Развитие": "#45B8A6", "Объём": "#45B8A6", "Скорость": "#E57A6A", "Темп": "#E0A458", "Подводка": "#B07FE0" };
 // sets × reps @ % of estimated 1RM
 const SCHEME = {
-  "База": { s: 3, r: 10, pct: 0.65 }, "Гипертрофия": { s: 4, r: 8, pct: 0.72 }, "Жиросжигание": { s: 3, r: 12, pct: 0.62 },
-  "Развитие": { s: 3, r: 8, pct: 0.70 }, "Сила": { s: 4, r: 5, pct: 0.80 }, "Пик": { s: 5, r: 3, pct: 0.87 },
-  "Поддержание": { s: 3, r: 6, pct: 0.75 }, "Восстановление": { s: 2, r: 10, pct: 0.55 },
-  "Объём": { s: 3, r: 8, pct: 0.70 }, "Скорость": { s: 3, r: 6, pct: 0.75 }, "Темп": { s: 3, r: 6, pct: 0.75 }, "Подводка": { s: 2, r: 5, pct: 0.70 },
+  "База": { s: 4, r: 10, pct: 0.65 }, "Гипертрофия": { s: 4, r: 8, pct: 0.72 }, "Жиросжигание": { s: 4, r: 12, pct: 0.62 },
+  "Развитие": { s: 4, r: 8, pct: 0.70 }, "Сила": { s: 4, r: 5, pct: 0.80 }, "Пик": { s: 5, r: 3, pct: 0.87 },
+  "Поддержание": { s: 4, r: 6, pct: 0.75 }, "Восстановление": { s: 4, r: 10, pct: 0.55 },
+  "Объём": { s: 4, r: 8, pct: 0.70 }, "Скорость": { s: 4, r: 6, pct: 0.75 }, "Темп": { s: 4, r: 6, pct: 0.75 }, "Подводка": { s: 4, r: 5, pct: 0.70 },
 };
 const BLOCK_MULT = [0.97, 1.0, 1.03, 0.85]; // week 4 of every block = deload
 
@@ -125,10 +125,10 @@ function plannedSession(k) {
     return { k, info, title: sess.title, run: sess.run, km: rt.km, text: rt.text, adj };
   }
   const sc = tpl.fixed && !["Восстановление", "Подводка"].includes(info.phase) ? { ...SCHEME[info.phase], ...tpl.fixed } : SCHEME[info.phase];
-  const sets = info.deload ? Math.max(2, sc.s - 1) : sc.s;
+  const sets = Math.max(4, sc.s); // standard: at least 4 sets (deload weeks stay lighter by weight)
   const items = sess.items.map((id) => {
     const ex = exInfo(id);
-    if (ex.kind === "time") return { exId: id, sets: Math.min(3, sets), t: Math.round(30 + 60 * Math.min(1, info.week / 40)) * (info.deload ? 0.75 : 1) | 0 };
+    if (ex.kind === "time") return { exId: id, sets: 4, t: Math.round(30 + 60 * Math.min(1, info.week / 40)) * (info.deload ? 0.75 : 1) | 0 };
     if (ex.kind === "bw") {
       const br = bestReps(id);
       return { exId: id, sets, r: br ? Math.max(3, Math.round(br * (info.deload ? 0.6 : 0.8) * adj.f)) : sc.r };

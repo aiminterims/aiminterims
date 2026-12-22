@@ -395,8 +395,8 @@ function gcalLink() {
   const appUrl = location.origin + location.pathname;
   const p = new URLSearchParams({
     action: "TEMPLATE",
-    text: "Спорт: записать вес и замеры",
-    details: `Откройте приложение «Спорт» и запишите вес и талию: ${appUrl}`,
+    text: "Sport Angels: записать вес и замеры",
+    details: `Откройте приложение Sport Angels и запишите вес и талию: ${appUrl}`,
     dates: `${f(start)}/${f(end)}`,
     recur: "RRULE:FREQ=WEEKLY",
     ctz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Moscow",
@@ -432,7 +432,7 @@ async function makeStory() {
   // logo + name
   x.save(); roundRect(x, 72, 110, 112, 112, 28); x.clip(); x.drawImage(logoImg, 72, 110, 112, 112); x.restore();
   x.fillStyle = "#ECEEF2"; x.font = `700 58px ${F}`; x.textBaseline = "middle";
-  x.fillText("Спорт", 212, 168);
+  x.fillText("Sport Angels", 212, 168);
 
   // month title + subtitle
   const total = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -496,7 +496,7 @@ async function makeStory() {
   });
 
   x.fillStyle = "#5B6373"; x.font = `500 30px ${F}`;
-  x.fillText("AF · Спорт", W / 2, H - 90);
+  x.fillText("AF · Sport Angels", W / 2, H - 90);
   return new Promise((res) => c.toBlob(res, "image/png"));
 }
 document.getElementById("open-share").addEventListener("click", async () => {

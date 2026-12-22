@@ -367,7 +367,7 @@ async function shareReportImage(kind) {
   const x = cv.getContext("2d");
   x.fillStyle = "#10131A"; x.fillRect(0, 0, W, H);
   x.save(); roundRect(x, 72, 110, 112, 112, 28); x.clip(); x.drawImage(logoImg, 72, 110, 112, 112); x.restore();
-  x.fillStyle = "#ECEEF2"; x.font = `700 58px ${F}`; x.textBaseline = "middle"; x.fillText("Спорт", 212, 168);
+  x.fillStyle = "#ECEEF2"; x.font = `700 58px ${F}`; x.textBaseline = "middle"; x.fillText("Sport Angels", 212, 168);
   x.textBaseline = "alphabetic"; x.font = `500 40px ${F}`; x.fillStyle = "#8B93A3"; x.fillText("Итоги", 72, 340);
   x.font = `700 88px ${F}`; x.fillStyle = "#ECEEF2"; x.fillText(title.charAt(0).toUpperCase() + title.slice(1), 72, 430);
   const L = levelInfo();
@@ -388,7 +388,7 @@ async function shareReportImage(kind) {
   const ws = metricSeries("weight").filter((e) => e.date >= from);
   if (ws.length > 1) { const d = Math.round((ws[ws.length - 1].weight - ws[0].weight) * 10) / 10; x.fillStyle = "#ECEEF2"; x.font = `600 40px ${F}`; x.fillText(`Вес: ${d > 0 ? "+" : d < 0 ? "−" : ""}${fmt1(Math.abs(d))} кг`, 72, 1560); }
   x.fillStyle = "#ECEEF2"; x.font = `600 40px ${F}`; x.fillText(`Лучшая серия: ${longestRun(doneKeys().filter((k) => k >= from))} дн.`, 72, 1630);
-  x.fillStyle = "#5B6373"; x.font = `500 30px ${F}`; x.textAlign = "center"; x.fillText("AF · Спорт", W / 2, H - 90);
+  x.fillStyle = "#5B6373"; x.font = `500 30px ${F}`; x.textAlign = "center"; x.fillText("AF · Sport Angels", W / 2, H - 90);
   const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
   const file = new File([blob], `sport-itogi-${kind}.png`, { type: "image/png" });
   try {
@@ -418,7 +418,7 @@ function printReport(from, to) {
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #E5E7EB;padding:5px 6px;text-align:left;vertical-align:top}th{color:#5C6474;font-weight:600}
 @media print{body{margin:12mm}}</style></head><body>
 <h1>Отчёт тренировок · ${shortDate(from)} — ${shortDate(to)}</h1>
-<div class="sub">Приложение «Спорт»${plan ? ` · план: ${GOAL_BY_ID[plan.goal].name}, ${TPL_BY_ID[plan.template].name}${info ? `, неделя ${info.week + 1} из 52, фаза «${info.phase}»` : ""}` : ""}</div>
+<div class="sub">Sport Angels${plan ? ` · план: ${GOAL_BY_ID[plan.goal].name}, ${TPL_BY_ID[plan.template].name}${info ? `, неделя ${info.week + 1} из 52, фаза «${info.phase}»` : ""}` : ""}</div>
 <div class="kpi"><div><b>${st.n}</b>тренировок</div><div><b>${fmt1(Math.round(st.ton / 100) / 10)} т</b>тоннаж</div><div><b>${fmt1(Math.round(st.km * 10) / 10)} км</b>бег</div><div><b>${fmt1(Math.round(st.min / 6) / 10)} ч</b>время</div></div>
 <h2>Рекорды</h2><table><tr><th>Упражнение</th><th>Лучший вес</th><th>1ПМ (оценка)</th></tr>${recs || '<tr><td colspan="3">Нет данных</td></tr>'}</table>
 <h2>Тренировки</h2><table><tr><th>Дата</th><th>Вид</th><th>Заметка и подходы</th></tr>${rows || '<tr><td colspan="3">Нет тренировок</td></tr>'}</table>

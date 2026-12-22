@@ -983,16 +983,16 @@ body { padding-bottom: 96px; }
 /* anatomical figure */
 .body-maps svg { max-width: 170px; }
 .anat-neutral { fill: #3A3340; stroke: #0F1218; stroke-width: 1.1; stroke-linejoin: round; }
-.mus { fill: #5A4752; stroke: #0F1218; stroke-width: 1.1; stroke-linejoin: round; }
-.mus.l1 { fill: #2E7A57; }
-.mus.l2 { fill: #36A06D; }
-.mus.l3 { fill: #4CCB8A; }
+.mus { fill: #4A4F5C; stroke: #0F1218; stroke-width: 1.1; stroke-linejoin: round; }
+.mus.l1 { fill: #3DA874; }  /* слегка — зелёный */
+.mus.l2 { fill: #E8913A; }  /* средне — оранжевый */
+.mus.l3 { fill: #D9473F; }  /* сильно — красный */
 .mus.sel { stroke: #8FB3F7; stroke-width: 2.2; }
 .anat-over { pointer-events: none; }
-.muscle-legend i { background: #5A4752; }
-.muscle-legend i.l1 { background: #2E7A57; }
-.muscle-legend i.l2 { background: #36A06D; }
-.muscle-legend i.l3 { background: #4CCB8A; }
+.muscle-legend i { background: #4A4F5C; }
+.muscle-legend i.l1 { background: #3DA874; }
+.muscle-legend i.l2 { background: #E8913A; }
+.muscle-legend i.l3 { background: #D9473F; }
 .anat-sil { fill: #231F2B; stroke: #0F1218; stroke-width: 1.2; }
 
 /* ---------- tab bar ---------- */

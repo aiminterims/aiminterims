@@ -1314,3 +1314,58 @@ html.lic-locked body { overflow: hidden; }
 .lic-row { display: flex; gap: 8px; }
 .lic-row .lic-input { height: 42px; font-size: 15px; flex: 1; min-width: 0; }
 .lic-lock[hidden] { display: none; }
+
+/* fasting: white marks on the calendar */
+.day.fast-planned { box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.day.fast-planned:not(.done) { color: #fff; }
+.day.fast-missed { box-shadow: 0 0 0 1.5px rgba(255,255,255,.28); }
+.day.fast-done { box-shadow: 0 0 0 2px #fff; }
+.day.fast-done:not(.done) { background: rgba(255,255,255,.14); color: #fff; }
+.fast-mark { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--ground); }
+.fast-summary { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--ink-dim); }
+.fs-dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; flex: none; }
+/* dashboard card */
+.fast-top { display: flex; gap: 14px; align-items: center; margin: 4px 0 6px; }
+.fast-ring { --p: 0; flex: none; width: 118px; height: 118px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(#fff calc(var(--p) * 360deg), rgba(255,255,255,.12) 0); }
+.fast-ring-in { width: 102px; height: 102px; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.fast-clock { font-size: 21px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.fast-left { font-size: 10.5px; color: var(--ink-dim); text-align: center; padding: 0 8px; }
+.fast-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fast-stage { font-size: 15px; color: #fff; }
+.fast-stage-t { font-size: 12.5px; color: var(--ink-dim); line-height: 1.35; }
+.fast-since { font-size: 11.5px; color: var(--ink-faint); }
+.fast-stop { margin-top: 6px; }
+.fast-note { margin-top: 2px; }
+.fast-today { font-size: 14px; color: var(--ink); margin: 2px 0 10px; }
+.fast-go { width: 100%; }
+.fast-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 10px; }
+.fast-kpis div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.fast-kpis b { font-size: 15px; color: var(--ink); }
+.fast-kpis span { font-size: 10.5px; color: var(--ink-faint); }
+.fast-chart { width: 100%; height: auto; display: block; }
+.fc-grid { stroke: rgba(255,255,255,.07); stroke-width: 1; }
+.fc-ax { fill: var(--ink-faint); font-size: 8.5px; }
+.fc-w { fill: #7FA7F5; }
+.fc-bar { fill: #E9ECF2; }
+.fc-line { fill: none; stroke: #5B8DEF; stroke-width: 2; stroke-linejoin: round; }
+.fc-dot { fill: #5B8DEF; }
+.fc-legend { display: flex; gap: 14px; font-size: 11px; color: var(--ink-dim); margin-top: 4px; }
+.fc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.fc-legend i.b { background: #E9ECF2; }
+.fc-legend i.l { background: #5B8DEF; height: 3px; vertical-align: 3px; }
+/* plan tab */
+.fast-types .chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; }
+.fast-hint { font-size: 10px; color: var(--ink-faint); font-weight: 400; }
+.fast-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 4px; }
+.fast-day { height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-dim); font: 600 13px/1 inherit; cursor: pointer; }
+.fast-day.on { background: transparent; color: #fff; box-shadow: 0 0 0 2px #fff; border-color: transparent; }
+.fast-quick { display: flex; gap: 10px; flex-wrap: wrap; }
+.fast-quick .pl-more { margin: 4px 0 0; }
+.fast-summary-line { font-size: 13px; color: var(--ink); margin: 8px 0 6px; }
+.fast-safety { margin-top: 8px; }
+/* day sheet */
+.day-fast { margin: 4px 0 12px; }
+.dfast-row { display: flex; align-items: center; gap: 10px; }
+.dfast-row .dfast-toggle { flex: 1; margin: 0; }
+.dfast-plan { margin: 6px 0 0; }

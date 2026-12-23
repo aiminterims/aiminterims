@@ -127,11 +127,13 @@
       <div class="summary-item"><span class="summary-value" id="sum-streak">0</span><span class="summary-label">лучшая серия месяца</span></div>
     </div>
     <div class="type-breakdown" id="type-breakdown"></div>
+    <div class="fast-summary" id="fast-summary" hidden></div>
   </section>
   </div>
 
   <div class="tab" data-tab="dash" hidden>
   <section class="panel today-card" id="today-card"></section>
+  <section class="panel fast-card" id="fast-card"></section>
   <section class="panel" id="level-card"></section>
   <section class="panel" id="kpi-card"></section>
   <section class="panel" id="readiness-card"></section>
@@ -247,6 +249,7 @@
 
   <div class="tab" data-tab="plan" hidden>
     <div id="plan-root"></div>
+    <section class="panel" id="fast-plan"></section>
   </div>
 
   <p class="footer-note">Данные хранятся только на этом устройстве</p>
@@ -392,6 +395,7 @@
   <div class="settings-panel">
     <h2 id="day-title">День</h2>
     <div class="day-plan" id="day-plan" hidden></div>
+    <div class="day-fast" id="day-fast" hidden></div>
     <button type="button" class="done-toggle" id="day-done" aria-pressed="false">
       <span class="done-box"></span><span>Тренировка была</span>
     </button>
@@ -620,6 +624,7 @@
 <script src="./voice.js"></script>
 <script src="./camera.js"></script>
 <script src="./ex3dui.js"></script>
+<script src="./fasting.js"></script>
 <script src="./license.js"></script>
 </body>
 </html>

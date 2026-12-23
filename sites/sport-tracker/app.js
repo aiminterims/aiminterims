@@ -108,6 +108,7 @@ function openDay(k) {
   document.getElementById("set-hint").textContent = "Или скажите тренеру: «Жим лёжа 60 на 10, три подхода»";
   try { renderDaySets(); } catch {}
   try { renderDayPlan(); } catch {}
+  try { renderDayFast(); } catch {}
   document.getElementById("day-backdrop").hidden = false;
 }
 function renderDaySheet() {
@@ -1618,6 +1619,7 @@ function render() {
     if (det && det.note) btn.classList.add("has-note");
     btn.setAttribute("aria-label", `День ${d}` + (isWeekend ? ", выходной" : "") + (isToday ? ", сегодня" : "") + (isDone ? ", выполнено" : ", не выполнено") + (det?.type ? `, ${TYPE_BY_ID[det.type]?.name || ""}` : "") + (det?.note ? ", есть заметка" : ""));
     try { if (!isDone && k >= todayKey && isPlanDay(k)) { btn.classList.add("planned"); btn.setAttribute("aria-label", btn.getAttribute("aria-label") + ", по плану"); } } catch {}
+    try { fastDecorate(btn, k); } catch {}
     attachDayPress(btn, k);
     cell.appendChild(btn);
     grid.appendChild(cell);
@@ -1635,6 +1637,7 @@ function render() {
   try { renderTwin(); } catch {}
   renderHeatmap();
   renderBadges();
+  try { renderFast(); } catch {}
 }
 
 function goToMonth(y, m) {

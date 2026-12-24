@@ -26,7 +26,7 @@ const ACT_FIELDS = {
 function actClean(t, a) {
   const spec = ACT_FIELDS[t]; if (!spec || !a) return {};
   const ids = spec.num.map((f) => f[0]).concat(spec.seg ? [spec.seg[0]] : []);
-  ids.push("gps", "kcal", "vmax", "gain", "hrMax");
+  ids.push("gps", "kcal", "vmax", "gain", "hr", "hrMax");
   return Object.fromEntries(ids.filter((id) => a[id] !== "" && a[id] != null && !(typeof a[id] === "number" && isNaN(a[id]))).map((id) => [id, a[id]]));
 }
 const ACT_DEFAULT_MIN = { run: 30, walk: 45, bike: 45, swim: 40, yoga: 50, gym: 60, other: 45 };

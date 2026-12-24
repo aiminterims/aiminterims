@@ -318,7 +318,7 @@ function lineChart(title, xs, ys, { color, unit, xUnit, fmtY }) {
 }
 async function openRoute(id) {
   const tr0 = await gpsGet("tracks", id).catch(() => null);
-  if (!tr0) { showToast("Запись маршрута не найдена на этом телефоне"); return; }
+  if (!tr0) { gpsForget(id); showToast("Запись маршрута не найдена на этом телефоне — можно записать новую"); return; }
   routeId = id;
   const scr = document.getElementById("route-screen"); scr.hidden = false; scr.scrollTop = 0;
   const pts = tr0.pts, st = trackStats(pts, tr0.type), v = speedsOf(pts, st.cum), hr = hrStats(tr0.hrs || []);
@@ -391,23 +391,39 @@ document.getElementById("route-close").addEventListener("click", () => { documen
 document.getElementById("route-del").addEventListener("click", async () => {
   if (!routeId || !confirm("Удалить запись маршрута? Километры и калории за день останутся.")) return;
   await gpsDel("tracks", routeId);
-  for (const k in details) if (details[k]?.act?.gps === routeId) { delete details[k].act.gps; saveDetails(); }
+  gpsForget(routeId);
   document.getElementById("route-screen").hidden = true; routeId = null;
-  if (dayKey) renderDayAct();
 });
 
 // --- entry points: day sheet, dashboard ---
+// a day can point at a route that is gone (deleted, or never saved): forget the link and re-render
+function gpsForget(id) {
+  let changed = false;
+  for (const k in details) if (details[k]?.act?.gps === id) { delete details[k].act.gps; changed = true; }
+  if (changed) saveDetails();
+  if (typeof dayDraft !== "undefined" && dayDraft?.act?.gps === id) delete dayDraft.act.gps;
+  if (dayKey) renderDayAct();
+  try { renderToday(); } catch {}
+}
+async function gpsValidate(id) { if (id && !(await gpsGet("tracks", id).catch(() => null))) gpsForget(id); }
+function gpsRecordBtn(type, hasRoute) {
+  const b = h("button", "ghost-btn gps-start-btn", hasRoute ? "Записать новый маршрут по GPS" : "Записать по GPS"); b.type = "button";
+  b.addEventListener("click", () => {
+    if (hasRoute && !confirm("Новая запись заменит сегодняшний маршрут. Продолжить?")) return;
+    if (dayKey) closeDay();
+    openGps(type);
+  });
+  return b;
+}
 function gpsDayBlock(box) {
   const t = dayDraft?.type, a = dayDraft?.act || {};
   if (a.gps) {
     const b = h("button", "ghost-btn gps-open-route", "Маршрут, скорость и пульс на карте"); b.type = "button";
     b.addEventListener("click", () => openRoute(a.gps));
     box.appendChild(b);
-  } else if (GPS_TYPES.includes(t) && dayKey === todayKey) {
-    const b = h("button", "ghost-btn gps-start-btn", "Записать по GPS"); b.type = "button";
-    b.addEventListener("click", () => { closeDay(); openGps(t); });
-    box.appendChild(b);
+    gpsValidate(a.gps);
   }
+  if (GPS_TYPES.includes(t) && dayKey === todayKey) box.appendChild(gpsRecordBtn(t, !!a.gps));
 }
 if (typeof renderDayAct === "function") {
   const _rda = renderDayAct;
@@ -420,7 +436,7 @@ if (typeof renderToday === "function") {
     const c = document.getElementById("today-card");
     const row = h("div", "gps-today");
     const a = details[todayKey]?.act;
-    if (a?.gps) { const b = h("button", "ghost-btn", "Маршрут сегодня"); b.type = "button"; b.addEventListener("click", () => openRoute(a.gps)); row.appendChild(b); }
+    if (a?.gps) { const b = h("button", "ghost-btn", "Маршрут сегодня"); b.type = "button"; b.addEventListener("click", () => openRoute(a.gps)); row.appendChild(b); gpsValidate(a.gps); }
     const b = h("button", "ghost-btn", "Бег, ходьба или велосипед по GPS"); b.type = "button"; b.addEventListener("click", () => openGps(details[todayKey]?.type));
     row.appendChild(b); c.appendChild(row);
   };

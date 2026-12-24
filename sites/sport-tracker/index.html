@@ -127,6 +127,7 @@
       <div class="summary-item"><span class="summary-value" id="sum-streak">0</span><span class="summary-label">лучшая серия месяца</span></div>
     </div>
     <div class="type-breakdown" id="type-breakdown"></div>
+    <div class="kcal-summary" id="kcal-summary" hidden></div>
     <div class="fast-summary" id="fast-summary" hidden></div>
   </section>
   </div>
@@ -171,6 +172,8 @@
     </div>
     <div class="chart" id="weeks-chart"></div>
   </section>
+
+  <section class="panel" id="kcal-card"></section>
 
   <section class="panel" id="body-dash-card"></section>
 
@@ -401,6 +404,8 @@
     </button>
     <div class="field-label">Вид</div>
     <div class="chips" id="day-types"></div>
+    <div class="day-act" id="day-act" hidden></div>
+    <div class="day-kcal" id="day-kcal" hidden></div>
     <button type="button" class="ghost-btn day-other" id="day-other" hidden>+ Другое упражнение</button>
     <div id="day-sets-wrap">
     <div class="field-label" id="day-sets-label">Подходы</div>
@@ -625,6 +630,7 @@
 <script src="./camera.js"></script>
 <script src="./ex3dui.js"></script>
 <script src="./fasting.js"></script>
+<script src="./activity.js"></script>
 <script src="./license.js"></script>
 </body>
 </html>

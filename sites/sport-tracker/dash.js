@@ -18,8 +18,9 @@ function setTab(t) {
 document.getElementById("tabbar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setTab(b.dataset.tab); });
 
 // ---------- numbers from data ----------
-function noteKm(k) { const m = (details[k]?.note || "").match(/(\d+(?:[.,]\d+)?)\s*км/); return m ? Number(m[1].replace(",", ".")) : 0; }
+function noteKm(k) { if (details[k]?.act?.km) return Number(details[k].act.km); const m = (details[k]?.note || "").match(/(\d+(?:[.,]\d+)?)\s*км/); return m ? Number(m[1].replace(",", ".")) : 0; }
 function noteMin(k) {
+  if (details[k]?.act?.min) return Number(details[k].act.min);
   const n = details[k]?.note || "";
   let mins = 0;
   const hm = n.match(/(\d+(?:[.,]\d+)?)\s*ч/); if (hm) mins += Number(hm[1].replace(",", ".")) * 60;
@@ -35,7 +36,8 @@ function periodStats(fromK, toK) {
   const ton = tr.reduce((a, k) => a + dayTonnage(k), 0);
   const min = tr.reduce((a, k) => a + (noteMin(k) || (setsLog[k] ? 60 : 45)), 0);
   const sl = ks.map((k) => wellness[k]?.sleep).filter(Boolean);
-  return { n: tr.length, km, ton, min, sleep: sl.length ? sl.reduce((a, b) => a + b, 0) / sl.length : null };
+  const kcal = typeof dayKcal === "function" ? tr.reduce((a, k) => a + dayKcal(k), 0) : 0;
+  return { n: tr.length, km, ton, min, kcal, sleep: sl.length ? sl.reduce((a, b) => a + b, 0) / sl.length : null };
 }
 // Session load ≈ minutes × intensity; acute (7 d) vs chronic (28 d, per week) ratio
 function dayLoad(k) {
@@ -239,7 +241,7 @@ function renderKpi() {
   add(cur.ton ? `${fmt1(Math.round(cur.ton / 100) / 10)} т` : "0 т", "тоннаж", arrow(Math.round(cur.ton / 100) / 10, Math.round(prev.ton / 100) / 10));
   add(`${fmt1(Math.round(cur.km * 10) / 10)} км`, "бег", arrow(Math.round(cur.km * 10) / 10, Math.round(prev.km * 10) / 10));
   add(`${fmt1(Math.round(cur.min / 6) / 10)} ч`, "время", arrow(Math.round(cur.min / 6) / 10, Math.round(prev.min / 6) / 10));
-  add(String(computeStreaks().current), "серия, дней", null);
+  add(`${Math.round(cur.kcal).toLocaleString(LOCALE)}`, "ккал", arrow(Math.round(cur.kcal), Math.round(prev.kcal)));
   add(cur.sleep ? fmt1(Math.round(cur.sleep * 10) / 10) : "—", "сон, из 5", cur.sleep && prev.sleep ? arrow(Math.round(cur.sleep * 10) / 10, Math.round(prev.sleep * 10) / 10) : null);
   c.appendChild(g);
 }

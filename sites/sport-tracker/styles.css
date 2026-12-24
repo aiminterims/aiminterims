@@ -1369,3 +1369,24 @@ html.lic-locked body { overflow: hidden; }
 .dfast-row { display: flex; align-items: center; gap: 10px; }
 .dfast-row .dfast-toggle { flex: 1; margin: 0; }
 .dfast-plan { margin: 6px 0 0; }
+
+/* activity fields per workout type + calories */
+.day-act { margin: 4px 0 12px; }
+.act-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.act-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-dim); }
+.act-field input { width: 100%; box-sizing: border-box; background: var(--surface-2, #232835); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.act-field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.act-seg-label { margin-top: 12px; }
+.act-seg { margin-bottom: 0; }
+.act-derived { margin-top: 10px; font-size: 13px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.day-kcal { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 2px 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2, #232835); }
+.dk-v { font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.dk-l { font-size: 12px; color: var(--ink-dim); }
+.kcal-summary { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.ks-head { display: flex; justify-content: space-between; align-items: baseline; }
+.ks-title { font-size: 13px; font-weight: 600; color: var(--ink-dim); }
+.ks-v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ks-sub { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
+.ks-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 10px 0 8px; }
+.ks-bar i { display: block; min-width: 3px; }
+.kcal-hint { margin-top: 6px; }

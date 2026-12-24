@@ -98,7 +98,7 @@ let dayKey = null, dayDraft = null;
 function openDay(k) {
   hideToast();
   dayKey = k;
-  dayDraft = { done: !!done[k], type: details[k]?.type || "" };
+  dayDraft = { done: !!done[k], type: details[k]?.type || "", act: { ...(details[k]?.act || {}) } };
   const t = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" }).format(dateFromKey(k));
   document.getElementById("day-title").textContent = t.charAt(0).toUpperCase() + t.slice(1);
   document.getElementById("day-note").value = details[k]?.note || "";
@@ -130,6 +130,7 @@ function renderDaySheet() {
     });
     wrap.appendChild(b);
   });
+  if (typeof renderDayAct === "function") renderDayAct();
 }
 function closeDay() { document.getElementById("day-backdrop").hidden = true; dayKey = null; }
 document.getElementById("day-done").addEventListener("click", () => { dayDraft.done = !dayDraft.done; renderDaySheet(); });
@@ -142,6 +143,8 @@ document.getElementById("day-save").addEventListener("click", () => {
   const next = {};
   if (dayDraft.type) next.type = dayDraft.type;
   if (note) next.note = note;
+  const act = typeof actClean === "function" ? actClean(dayDraft.type, dayDraft.act) : {};
+  if (dayDraft.type && Object.keys(act).length) next.act = act;
   if (Object.keys(next).length) details[k] = next; else delete details[k];
   saveDetails();
   const restore = () => { if (prevDet) details[k] = prevDet; else delete details[k]; saveDetails(); };

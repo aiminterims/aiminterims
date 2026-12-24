@@ -26,6 +26,7 @@ const ACT_FIELDS = {
 function actClean(t, a) {
   const spec = ACT_FIELDS[t]; if (!spec || !a) return {};
   const ids = spec.num.map((f) => f[0]).concat(spec.seg ? [spec.seg[0]] : []);
+  ids.push("gps", "kcal", "vmax", "gain", "hrMax");
   return Object.fromEntries(ids.filter((id) => a[id] !== "" && a[id] != null && !(typeof a[id] === "number" && isNaN(a[id]))).map((id) => [id, a[id]]));
 }
 const ACT_DEFAULT_MIN = { run: 30, walk: 45, bike: 45, swim: 40, yoga: 50, gym: 60, other: 45 };
@@ -79,6 +80,7 @@ function dayKcal(k, draft) {
   if (!draft && !done[k]) return 0;
   const t = draft ? draft.type : details[k]?.type || (setsLog[k] ? "gym" : "");
   const a = draft ? actClean(t, draft.act) : details[k]?.act || {};
+  if (a.kcal) return Math.round(a.kcal);
   const min = actMinutes(k, t, a);
   return Math.round(actMet(t || "other", a, min) * kcalWeight().kg * (min / 60));
 }
@@ -136,6 +138,7 @@ function renderDayAct() {
       inp.addEventListener("input", () => {
         const v = inp.value === "" ? "" : Number(inp.value.replace(",", "."));
         if (v === "" || isNaN(v)) delete a[id]; else a[id] = v;
+        delete a.kcal; // the GPS estimate no longer matches hand-edited numbers
         if (v !== "" && !dayDraft.done) { dayDraft.done = true; document.getElementById("day-done").setAttribute("aria-pressed", "true"); }
         upd();
       });

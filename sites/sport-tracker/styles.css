@@ -1390,3 +1390,41 @@ html.lic-locked body { overflow: hidden; }
 .ks-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 10px 0 8px; }
 .ks-bar i { display: block; min-width: 3px; }
 .kcal-hint { margin-top: 6px; }
+
+/* GPS workouts */
+.gps-screen { position: fixed; inset: 0; z-index: 17; background: var(--ground); display: flex; flex-direction: column; align-items: center; padding: calc(10px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.gps-screen[hidden] { display: none; }
+.gps-screen > * { width: 100%; max-width: 560px; flex: none; }
+.gps-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.gps-types { flex: 1; margin: 0; flex-wrap: nowrap; }
+.gps-types .chip:disabled { opacity: 0.35; }
+.gps-close { flex: none; font-size: 16px; }
+.gps-map-wrap { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); background: #0C0F14; }
+.gps-map { height: 38vh; min-height: 220px; color: var(--ink-dim); font-size: 13px; display: block; }
+.route-map-wrap .gps-map { height: 44vh; }
+.gps-center { position: absolute; right: 10px; bottom: 26px; z-index: 500; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 18px; }
+.gps-status { font-size: 12px; color: var(--ink-dim); margin: 8px 0 10px; text-align: center; }
+.gps-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.gps-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; display: flex; flex-direction: column; gap: 3px; }
+.gps-stat b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.gps-stat span { font-size: 11px; color: var(--ink-dim); line-height: 1.2; }
+.gps-actions { display: flex; gap: 10px; }
+.gps-actions > * { flex: 1; margin: 0; }
+.gps-hr-btn { margin-top: 10px; }
+.gps-note { text-align: center; margin-top: 12px; }
+.route-title { flex: 1; margin: 0; font-size: 17px; }
+.route-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink-dim); margin: 10px 0 12px; font-variant-numeric: tabular-nums; }
+.route-legend i { flex: 0 0 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #5B8DEF, #45B8A6, #9DB36B, #E0A458, #E57A6A); }
+.route-legend em { font-style: normal; flex-basis: 100%; }
+.route-chart, .route-splits { margin-bottom: 12px; }
+.split-row { display: grid; grid-template-columns: 22px 1fr 56px; align-items: center; gap: 10px; font-size: 13px; padding: 4px 0; color: var(--ink-dim); }
+.split-row b { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.split-bar i { display: block; height: 8px; border-radius: 4px; background: var(--ink-faint); }
+.split-row.best .split-bar i { background: var(--accent); }
+.route-del { margin-top: 4px; color: var(--error); }
+.gps-start-btn, .gps-open-route { margin-top: 12px; width: 100%; }
+.gps-today { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.gps-today .ghost-btn { margin: 0; }
+.gps-map.leaflet-container { background: #0C0F14; font: inherit; }
+.leaflet-control-attribution { background: rgba(16, 19, 26, 0.7) !important; color: var(--ink-dim) !important; font-size: 10px; }
+.leaflet-control-attribution a { color: var(--ink-dim) !important; }

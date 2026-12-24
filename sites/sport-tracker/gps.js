@@ -5,8 +5,9 @@
 const GPS_TYPES = ["run", "walk", "bike"];
 const GPS_MAXV = { run: 9, walk: 4, bike: 25 };   // m/s: faster jumps are GPS glitches
 const GPS_MAX_ACC = 35;                            // m: worse fixes are ignored
-const GPS_TILES = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-const GPS_ATTR = "© OpenStreetMap, © CARTO";
+// OpenStreetMap's own tiles need no key; a CSS filter turns them dark to match the app
+const GPS_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const GPS_ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 
 // --- storage (IndexedDB) ---
 let gpsDbP = null;
@@ -70,7 +71,7 @@ function loadLeaflet() {
 }
 function baseMap(el, L) {
   const m = L.map(el, { zoomControl: false, attributionControl: true });
-  L.tileLayer(GPS_TILES, { maxZoom: 19, subdomains: "abcd", attribution: GPS_ATTR }).addTo(m);
+  L.tileLayer(GPS_TILES, { maxZoom: 19, attribution: GPS_ATTR, className: "gps-tiles" }).addTo(m);
   m.attributionControl.setPrefix(false);
   return m;
 }

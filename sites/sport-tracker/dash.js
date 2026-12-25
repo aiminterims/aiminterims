@@ -27,7 +27,7 @@ function noteMin(k) {
   const mm = n.match(/(\d+)\s*мин/); if (mm) mins += Number(mm[1]);
   return mins;
 }
-function dayTonnage(k) { return (setsLog[k] || []).reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.w || 0) * (x.r || 0), 0), 0); }
+function dayTonnage(k) { return (setsLog[k] || []).reduce((a, e) => a + e.sets.reduce((b, x) => b + Math.max(0, x.w || 0) * (x.r || 0), 0), 0); }
 function rangeKeys(fromK, toK) { const out = []; for (let k = fromK; k <= toK; k = addDaysKey(k, 1)) out.push(k); return out; }
 function periodStats(fromK, toK) {
   const ks = rangeKeys(fromK, toK);

@@ -50,6 +50,10 @@ const EXERCISES = [
   { id: "burpee", name: "Берпи", re: /берпи/, inc: 0, kind: "bw" },
 ];
 const EX_BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
+// body-weight moves done with extra weight (+) or in an assisted machine with a counterweight (−)
+const ASSIST_EX = ["pullup", "dips"];
+const isAssist = (id) => ASSIST_EX.includes(id);
+const parseKg = (v) => { const n = Number(String(v).trim().replace(",", ".").replace(/[−–—]/g, "-")); return isNaN(n) ? null : n; };
 function exInfo(id) {
   if (EX_BY_ID[id]) return EX_BY_ID[id];
   const name = id.startsWith("c:") ? id.slice(2) : id;
@@ -181,7 +185,7 @@ function sessionStats(sets) {
   const topW = ws.length ? Math.max(...ws.map((x) => x.w)) : null;
   const atTop = topW != null ? sets.filter((x) => x.w === topW) : sets;
   const reps = sets.reduce((a, x) => a + (x.r || 0), 0);
-  const volume = ws.reduce((a, x) => a + x.w * (x.r || 0), 0);
+  const volume = ws.reduce((a, x) => a + Math.max(0, x.w) * (x.r || 0), 0); // a counterweight (negative) adds no volume
   const e1rm = ws.filter((x) => x.r && x.r <= 15).reduce((a, x) => Math.max(a, x.w * (1 + x.r / 30)), 0) || null;
   const maxT = Math.max(0, ...sets.map((x) => x.t || 0)) || null;
   return { topW, atTop, reps, volume, e1rm, maxT, n: sets.length };
@@ -339,13 +343,14 @@ function prefillFromSuggestion() {
   document.getElementById("set-ex").addEventListener("change", prefillFromSuggestion);
   document.getElementById("set-add").addEventListener("click", () => {
     const name = document.getElementById("set-ex").value.trim();
-    const w = parseFloat(String(document.getElementById("set-w").value).replace(",", "."));
+    const w = parseKg(document.getElementById("set-w").value) ?? NaN;
     const r = parseInt(document.getElementById("set-r").value, 10);
     const n = Math.max(1, Math.min(20, parseInt(document.getElementById("set-n").value, 10) || 1));
     if (!name) { document.getElementById("set-hint").textContent = "Укажите упражнение"; return; }
-    if (!(r > 0) && !(w > 0)) { document.getElementById("set-hint").textContent = "Укажите вес или повторы"; return; }
+    const wOk = w > 0 || (w < 0 && ["pullup", "dips"].some((x) => x === exIdFromName(name)));
+    if (!(r > 0) && !wOk) { document.getElementById("set-hint").textContent = "Укажите вес или повторы"; return; }
     const id = exIdFromName(name), ex = exInfo(id);
-    const set = ex.kind === "time" ? { t: r } : { ...(w > 0 ? { w: Math.round(w * 10) / 10 } : {}), r: r > 0 ? r : null };
+    const set = ex.kind === "time" ? { t: r } : { ...(w > 0 || (w < 0 && isAssist(id)) ? { w: Math.round(w * 10) / 10 } : {}), r: r > 0 ? r : null };
     if (set.w == null && ex.kind !== "time") delete set.w;
     ["set-w", "set-r", "set-ex"].forEach((f) => { document.getElementById(f).value = ""; });
     document.getElementById("set-n").value = 4;

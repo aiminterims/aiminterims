@@ -612,7 +612,7 @@ function setRow(k, it, i, got, extra) {
   // value shown: logged → own draft → previous row (logged or draft) → plan
   const prev = (j) => (j < 0 ? null : j < got.length ? got[j] : planDraft[`${k}|${it.exId}|${j}`] || prev(j - 1));
   const v = isDone ? got[i] : planDraft[key] || (i > 0 ? prev(i - 1) : null) || planned;
-  const row = h("div", "pl-set" + (isDone ? " on" : "") + (extra ? " extra" : ""));
+  const row = h("div", "pl-set" + (isDone ? " on" : "") + (extra ? " extra" : "") + (isAssist(it.exId) ? " assist" : ""));
   const chk = h("button", "pl-check"); chk.type = "button";
   chk.innerHTML = isDone ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : "";
   chk.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: ${isDone ? "выполнено, снять отметку" : "отметить выполненным"}`);
@@ -623,7 +623,9 @@ function setRow(k, it, i, got, extra) {
   const mkIn = (field, unit, step, val) => {
     const wrap = h("label", "pl-in");
     const inp = document.createElement("input");
-    inp.type = "number"; inp.inputMode = field === "w" ? "decimal" : "numeric"; inp.min = "0"; inp.step = step;
+    const assist = field === "w" && isAssist(it.exId);
+    if (assist) { inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = "0"; inp.autocomplete = "off"; }
+    else { inp.type = "number"; inp.inputMode = field === "w" ? "decimal" : "numeric"; inp.min = "0"; inp.step = step; }
     inp.value = val ?? ""; inp.dataset.f = field;
     inp.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: ${unit}`);
     inp.addEventListener("focus", () => inp.select());
@@ -636,18 +638,32 @@ function setRow(k, it, i, got, extra) {
     };
     inp.addEventListener("input", carry);
     inp.addEventListener("change", () => {
-      const num = inp.value === "" ? null : Number(inp.value.replace(",", "."));
+      const num = inp.value === "" ? null : parseKg(inp.value);
       if (isDone) updateSet(k, it.exId, i, { [field]: num });
       else planDraft[key] = { ...(planDraft[key] || v), [field]: num };
       carry();
     });
+    if (assist) {
+      // ± flips the sign: phone number pads often have no minus key
+      const pm = h("button", "pl-sign", "±"); pm.type = "button";
+      pm.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: противовес или доп. вес`);
+      pm.addEventListener("click", (e) => {
+        e.preventDefault();
+        const n = parseKg(inp.value) || 0;
+        inp.value = n ? String(-n) : "-";
+        inp.focus();
+        if (n) inp.dispatchEvent(new Event("change"));
+        inp.dispatchEvent(new Event("input"));
+      });
+      wrap.append(pm);
+    }
     wrap.append(inp, h("span", "pl-unit", unit));
     fields.appendChild(wrap);
     return inp;
   };
   if (ex.kind === "time" || planned.t != null) mkIn("t", "с", "5", v.t ?? planned.t);
   else {
-    if (ex.kind !== "bw" || v.w != null) mkIn("w", "кг", "0.5", v.w);
+    if (ex.kind !== "bw" || v.w != null || isAssist(it.exId)) mkIn("w", "кг", "0.5", v.w);
     mkIn("r", "повт.", "1", v.r);
   }
   row.appendChild(fields);
@@ -673,7 +689,7 @@ function setRow(k, it, i, got, extra) {
   }
   const readRow = (r) => {
     const o = {};
-    r.querySelectorAll("input").forEach((inp) => { if (inp.value !== "") o[inp.dataset.f] = Number(inp.value); });
+    r.querySelectorAll("input").forEach((inp) => { const n = parseKg(inp.value); if (inp.value !== "" && n != null && inp.value !== "-") o[inp.dataset.f] = n; });
     return o;
   };
   chk.addEventListener("click", () => {
@@ -710,6 +726,7 @@ function exCard(k, it, onRemove) {
     head.appendChild(x);
   }
   blk.appendChild(head);
+  if (isAssist(it.exId)) blk.appendChild(h("div", "hint pl-assist-hint", "Вес: «+» — отягощение на поясе, «−» — противовес в гравитроне (кнопка ±). Пусто — свой вес."));
   const n = Math.max(it.sets + (planExtra[ek] || 0), got.length);
   for (let i = 0; i < n; i++) blk.appendChild(setRow(k, it, i, got, i >= it.sets));
   const more = h("button", "pl-more", "+ подход"); more.type = "button";

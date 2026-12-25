@@ -4,6 +4,7 @@
 
 const LS_PLAN = "sport.plan";
 let plan = loadJSON(LS_PLAN, null);
+if (plan && plan.goal === "spine") { plan.opts = { ...(plan.opts || {}), spine: true }; plan.goal = "fit"; plan.template = "full3"; localStorage.setItem(LS_PLAN, JSON.stringify(plan)); }
 const savePlan = () => { if (plan) localStorage.setItem(LS_PLAN, JSON.stringify(plan)); else localStorage.removeItem(LS_PLAN); };
 
 const GOALS = [
@@ -21,7 +22,7 @@ const GOALS = [
   // spine problems: no axial (vertical) load on the spine — no barbell on the shoulders, deadlifts, standing or overhead presses;
   // legs via leg press / hip thrust / leg curl & extension, back via chest-supported and seated rows, core via McGill's "big three";
   // moderate loads (no near-max phase), hip thrusts as the deadlift substitute (UCI Health spine surgeon), McGill big three (Harvard Health)
-  { id: "spine", name: "Берегу спину: без осевой нагрузки", spine: true, desc: "Мышцы растут без вертикальной нагрузки на позвоночник: тренажёры сидя и лёжа, упор грудью, ягодичный мост, укрепление кора", tpl: "spine_safe", phases: [["Стабилизация", 8], ["Мышцы", 16], ["Сила-щадящая", 8], ["Мышцы", 12], ["Восстановление", 8]] },
+  { id: "spine", name: "Берегу спину: без осевой нагрузки", spine: true, hidden: true, desc: "Мышцы растут без вертикальной нагрузки на позвоночник: тренажёры сидя и лёжа, упор грудью, ягодичный мост, укрепление кора", tpl: "spine_safe", phases: [["Стабилизация", 8], ["Мышцы", 16], ["Сила-щадящая", 8], ["Мышцы", 12], ["Восстановление", 8]] },
   // teen/adolescent: technique-first, moderate reps, no near-max loads, full-body, built-in rest days —
   // follows the NSCA youth resistance training position stand (supervised, age-appropriate load, no 1RM maxing out)
   { id: "teen_fit", name: "Подростковая: лёгкая фулбоди", aud: "teen", desc: "Техника и лёгкие веса, без форсирования нагрузки — безопасно для растущего организма", tpl: "teen_full", phases: [["Техника", 12], ["Развитие-подр", 16], ["Сила-подр", 12], ["Поддержание-подр", 12]] },
@@ -84,7 +85,7 @@ const TEMPLATES = [
     { title: "Pull (спина, бицепс)", items: ["row", "pullup", "cablerow", "curl"] },
     { title: "Legs (ноги)", items: ["squat", "rdl", "lunge", "calf"] }] },
   // spine-safe full-body: nothing loads the spine vertically; every session has a back-supported leg move, a supported pull, a supported press and core stability
-  { id: "spine_safe", name: "Без осевой нагрузки", spine: true, days: [0, 2, 4], sessions: [
+  { id: "spine_safe", name: "Без осевой нагрузки", spine: true, hidden: true, days: [0, 2, 4], sessions: [
     { title: "Спина бережно A", items: ["legpress", "chestrow", "dbpress", "legcurl", "birddog"] },
     { title: "Спина бережно B", items: ["hipthrust", "pulldown", "machinepress", "legext", "sideplank"] },
     { title: "Спина бережно C", items: ["legpress", "facepull", "incline", "seatedcalf", "curlup"] }] },
@@ -97,10 +98,34 @@ const TPL_BY_ID = Object.fromEntries(TEMPLATES.map((t) => [t.id, t]));
 // which goals are offered for a given audience: "women"/"men" add their own programs on top of the general ones;
 // "teen" is restricted to teen-safe programs only, so a young person is never offered a near-max-load phase
 function goalsForAudience(aud) {
+  return goalsForAudience0(aud).filter((g) => !g.hidden);
+}
+function goalsForAudience0(aud) {
   if (aud === "teen") return GOALS.filter((g) => g.aud === "teen");
   if (aud === "women") return GOALS.filter((g) => !g.aud || g.aud === "women");
   if (aud === "men") return GOALS.filter((g) => !g.aud || g.aud === "men");
   return GOALS.filter((g) => !g.aud);
+}
+// ---------- extra options layered on top of the main plan ----------
+// "spine": no axial (vertical) load — exercises that load the spine are swapped for supported ones, loads stay moderate
+const PLAN_OPTIONS = [
+  { id: "spine", name: "Без осевой нагрузки", desc: "Для проблем с позвоночником: приседания со штангой, становая, жимы стоя и над головой, тяга в наклоне и выпады с весом заменяются на упражнения сидя, лёжа и с упором. Веса умеренные, без предельных." },
+];
+const SPINE_SWAP = {
+  squat: ["legpress", "legext"], deadlift: ["hipthrust", "legcurl"], rdl: ["legcurl", "hipthrust"], ohp: ["raise", "facepull"],
+  row: ["chestrow", "cablerow"], lunge: ["legext", "legpress"], shrug: ["facepull"], kbswing: ["hipthrust"], hyper: ["birddog"],
+  crunch: ["curlup"], burpee: ["deadbug"], calf: ["seatedcalf"],
+};
+const planOpt = (id, p = plan) => !!(p && ((p.opts && p.opts[id]) || (id === "spine" && GOAL_BY_ID[p.goal]?.spine)));
+function swapForOptions(items, p = plan) {
+  if (!planOpt("spine", p)) return items;
+  const out = [];
+  items.forEach((id) => {
+    const alt = SPINE_SWAP[id];
+    const pick = alt ? alt.find((a) => !out.includes(a) && !items.includes(a)) || alt[0] : id;
+    if (!out.includes(pick)) out.push(pick);
+  });
+  return out;
 }
 const AUDIENCES = [["any", "Не уточнять"], ["women", "Женщина"], ["men", "Мужчина"], ["teen", "Подросток"]];
 
@@ -180,9 +205,10 @@ function plannedSession(k) {
     const rt = runTarget(sess.run, info);
     return { k, info, title: sess.title, run: sess.run, km: rt.km, text: rt.text, adj };
   }
-  const sc = tpl.fixed && !["Восстановление", "Подводка"].includes(info.phase) ? { ...SCHEME[info.phase], ...tpl.fixed } : SCHEME[info.phase];
+  let sc = tpl.fixed && !["Восстановление", "Подводка"].includes(info.phase) ? { ...SCHEME[info.phase], ...tpl.fixed } : SCHEME[info.phase];
+  if (planOpt("spine")) sc = { ...sc, r: Math.max(sc.r, 8), pct: Math.min(sc.pct, 0.68) }; // no heavy low-rep work on a sensitive spine
   const sets = Math.max(4, sc.s); // standard: at least 4 sets (deload weeks stay lighter by weight)
-  const items = sess.items.map((id) => {
+  const items = swapForOptions(sess.items).map((id) => {
     const ex = exInfo(id);
     if (ex.kind === "time") return { exId: id, sets: 4, t: Math.round(30 + 60 * Math.min(1, info.week / 40)) * (info.deload ? 0.75 : 1) | 0 };
     if (ex.kind === "bw") {
@@ -190,8 +216,8 @@ function plannedSession(k) {
       return { exId: id, sets, r: br ? Math.max(3, Math.round(br * (info.deload ? 0.6 : 0.8) * adj.f)) : sc.r };
     }
     const e1 = bestE1rm(id);
-    const reps = id === "deadlift" && tpl.fixed ? 5 : sc.r;
-    const s = id === "deadlift" && tpl.fixed ? 1 : sets;
+    const reps = id === "deadlift" && tpl.fixed && !planOpt("spine") ? 5 : sc.r;
+    const s = id === "deadlift" && tpl.fixed && !planOpt("spine") ? 1 : sets;
     const teenF = plan.audience === "teen" ? teenAgeFactor(plan.age) : 1;
     return { exId: id, sets: s, r: reps, w: e1 ? round25(e1 * sc.pct * teenF * BLOCK_MULT[info.blockWeek] * adj.f) : null };
   });
@@ -242,7 +268,7 @@ function checkpoints() {
 const MAIN_LIFTS = ["bench", "squat", "deadlift", "ohp", "pullup"];
 function checkpointCompare() {
   const rows = [];
-  (GOAL_BY_ID[plan.goal]?.spine ? ["legpress", "hipthrust", "chestrow", "pulldown", "dbpress"] : MAIN_LIFTS).forEach((id) => {
+  (planOpt("spine") ? ["legpress", "hipthrust", "chestrow", "pulldown", "dbpress"] : MAIN_LIFTS).forEach((id) => {
     const before = exSessions(id).filter((s) => s.date < plan.start);
     const after = exSessions(id).filter((s) => s.date >= plan.start);
     if (!before.length && !after.length) return;
@@ -264,7 +290,7 @@ function checkpointCompare() {
 // ---------- guided warm-up / cool-down (runs in the timer) ----------
 function warmupSteps(k = todayKey) {
   const ps = plannedSession(k);
-  const spine = plan && GOAL_BY_ID[plan.goal]?.spine;
+  const spine = planOpt("spine");
   const steps = spine ? [
     ["Плечи: круги руками вперёд и назад", 30], ["Кошка-верблюд плавно, без крайних положений", 45], ["Ягодичный мост без веса", 40],
     ["Птица-собака, по очереди", 60], ["Ходьба на месте", 60],
@@ -319,7 +345,7 @@ function renderPlan() {
 
   // header + timeline
   const head = h("section", "panel plan-head");
-  const t = h("div", "plan-title", `${goal.name} · ${tpl.name}`);
+  const t = h("div", "plan-title", "План на год");
   const sub = h("div", "plan-sub", info
     ? `Неделя ${info.week + 1} из 52 · фаза «${info.phase}» · блок ${Math.floor(info.phaseWeek / 4) + 1}, неделя ${info.blockWeek + 1} из 4${info.deload ? " (разгрузка)" : ""}`
     : todayKey < plan.start ? `Старт ${shortDate(plan.start)} · ${planDayOrder().map((i) => WD[i]).join(", ")}` : "План на год завершён");
@@ -336,7 +362,10 @@ function renderPlan() {
     const s = h("span"); const dot = h("i"); dot.style.background = PHASE_COLORS[name];
     s.append(dot, `${name} с ${shortDate(phaseDates(i).from)}`); legend.appendChild(s);
   });
-  head.append(t, sub, bar, legend);
+  const rows = h("div", "plan-main-rows");
+  rows.append(h("div", "plan-main-row", `Основной план: ${goal.name} · ${tpl.name}`));
+  rows.appendChild(planOptionsBlock(plan, () => { savePlan(); render(); }));
+  head.append(t, sub, bar, legend, rows);
   const adj = info ? weekAdjust(info.week) : null;
   if (adj && adj.note) head.appendChild(h("div", "plan-adjust", adj.note));
   root.appendChild(head);
@@ -417,6 +446,26 @@ function renderPlan() {
   act.append(b1, b2, b3, b4);
   root.appendChild(act);
 }
+// "Основной план … / Дополнительные опции …" — options sit under a line, apart from the main plan; more options will be added here
+function planOptionsBlock(p, onChange) {
+  const box = h("div", "plan-opts");
+  box.appendChild(h("div", "field-label", "Дополнительные опции"));
+  PLAN_OPTIONS.forEach((o) => {
+    const on = planOpt(o.id, p);
+    const row = h("button", "plan-opt" + (on ? " on" : "")); row.type = "button";
+    row.setAttribute("role", "switch"); row.setAttribute("aria-checked", String(on));
+    const txt = h("span", "plan-opt-txt"); txt.append(h("b", "", o.name), h("span", "", o.desc));
+    row.append(txt, h("span", "plan-opt-sw"));
+    row.addEventListener("click", () => {
+      p.opts = { ...(p.opts || {}), [o.id]: !on };
+      if (o.id === "spine" && on && GOAL_BY_ID[p.goal]?.spine) { p.goal = "fit"; } // an old standalone spine plan becomes a normal one when the option is switched off
+      onChange();
+    });
+    box.appendChild(row);
+    if (o.id === "spine" && on) box.appendChild(h("div", "hint spine-note", "При грыже, протрузии или после травмы согласуйте нагрузку с врачом; если упражнение даёт боль — пропустите его. Беговые тренировки остаются: если ударная нагрузка запрещена, выберите силовую программу."));
+  });
+  return box;
+}
 function renderBuilder(root) {
   if (!draft) draft = { audience: "any", age: null, goal: "strength", template: "s55", days: [...TPL_BY_ID.s55.days], start: nextMondayKey() };
   const p = h("section", "panel");
@@ -452,14 +501,13 @@ function renderBuilder(root) {
   p.append(h("div", "field-label", "Цель"));
   p.appendChild(chipRow(goalsList.map((g) => [g.id, g.name]), (id) => draft.goal === id, (id) => { draft.goal = id; draft.template = GOAL_BY_ID[id].tpl; draft.days = [...TPL_BY_ID[draft.template].days]; renderPlan(); }));
   p.appendChild(h("div", "hint", GOAL_BY_ID[draft.goal].desc));
-  if (GOAL_BY_ID[draft.goal].spine) p.appendChild(h("div", "hint spine-note", "Нет приседаний со штангой, становой и румынской тяги, жимов стоя и над головой, выпадов с весом. Веса умеренные, без предельных. При грыже, протрузии или после травмы согласуйте программу с врачом; если упражнение даёт боль — пропустите его."));
+
   p.append(h("div", "field-label", "Программа"));
   // for a teen, only the teen-safe template is offered here too, so switching "Программа" can't bring back a near-max-load split
-  const spineGoal = !!GOAL_BY_ID[draft.goal].spine;
-  const tplList = draft.audience === "teen" ? TEMPLATES.filter((t) => t.id === "teen_full") : spineGoal ? TEMPLATES.filter((t) => t.spine) : TEMPLATES;
+  const tplList = draft.audience === "teen" ? TEMPLATES.filter((t) => t.id === "teen_full") : TEMPLATES.filter((t) => !t.hidden || t.id === draft.template);
   p.appendChild(chipRow(tplList.map((t) => [t.id, t.name]), (id) => draft.template === id, (id) => { draft.template = id; draft.days = [...TPL_BY_ID[id].days]; renderPlan(); }));
   const tpl = TPL_BY_ID[draft.template];
-  p.appendChild(h("div", "hint", tpl.sessions.map((s) => s.run ? s.title : `${s.title}: ${s.items.map((i) => exInfo(i).name.toLowerCase()).join(", ")}`).join(" · ")));
+  p.appendChild(h("div", "hint", tpl.sessions.map((s) => s.run ? s.title : `${s.title}: ${swapForOptions(s.items, draft).map((i) => exInfo(i).name.toLowerCase()).join(", ")}`).join(" · ")));
   p.append(h("div", "field-label", `Дни тренировок · ${draft.days.length} в неделю`));
   p.appendChild(chipRow(WD.map((d, i) => [i, d]), (i) => draft.days.includes(i), (i) => {
     draft.days = draft.days.includes(i) ? draft.days.filter((x) => x !== i) : [...draft.days, i].sort();
@@ -472,10 +520,11 @@ function renderBuilder(root) {
   p.appendChild(inp);
   const goal = GOAL_BY_ID[draft.goal];
   p.appendChild(h("div", "hint", `Фазы: ${goal.phases.map(([n, l]) => `${n} ${l} нед.`).join(" → ")}`));
+  p.appendChild(planOptionsBlock(draft, () => renderPlan()));
   const go = h("button", "settings-close", plan ? "Сохранить изменения" : "Построить план на год"); go.type = "button";
   go.addEventListener("click", () => {
     const old = plan;
-    plan = { goal: draft.goal, template: draft.template, days: draft.days, start: draft.start, created: todayKey, audience: draft.audience, age: draft.age };
+    plan = { goal: draft.goal, template: draft.template, days: draft.days, start: draft.start, created: todayKey, audience: draft.audience, age: draft.age, opts: { ...(draft.opts || {}) } };
     draft = null; savePlan(); render();
     showToast("План на год построен", () => { plan = old; savePlan(); render(); });
   });

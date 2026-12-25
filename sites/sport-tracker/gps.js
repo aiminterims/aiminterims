@@ -102,13 +102,12 @@ document.body.insertAdjacentHTML("beforeend", `
 
 // --- live tracking ---
 let gps = null;          // current session
-let gpsMap = null, gpsLine = null, gpsDot = null, gpsFollow = true, gpsTick = null, gpsWake = null, hrDevice = null;
+let gpsMap = null, gpsLine = null, gpsDot = null, gpsFollow = true, gpsTick = null, hrDevice = null;
 function newSession(type) {
   return { id: "t" + Date.now(), type, day: todayKey, start: null, state: "ready", pts: [], hrs: [], seg: 0, pausedMs: 0, pauseAt: null, km: 0, dist: 0, last: null, hr: null, acc: null, kmh: 0 };
 }
-async function gpsKeepAwake() { try { if ("wakeLock" in navigator && !gpsWake) { gpsWake = await navigator.wakeLock.request("screen"); gpsWake.addEventListener("release", () => { gpsWake = null; }); } } catch {} }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && gps && gps.state === "rec") gpsKeepAwake(); });
-function gpsSay(text) { try { const u = new SpeechSynthesisUtterance(text); u.lang = SPEECH_LOCALE; speechSynthesis.speak(u); } catch {} }
+const gpsKeepAwake = () => keepAwake(true, "gps");
+const gpsSay = (text) => speakAlways(text);
 function elapsed() { if (!gps?.start) return 0; const end = gps.state === "paused" ? gps.pauseAt : Date.now(); return (end - gps.start - gps.pausedMs) / 1000; }
 
 let watchId = null;
@@ -230,7 +229,7 @@ let liveSaver = setInterval(() => { if (gps && gps.state === "rec") saveLive(); 
 function closeGpsScreen() {
   stopWatch(); clearInterval(gpsTick);
   document.getElementById("gps-screen").hidden = true;
-  if (gpsWake) { gpsWake.release().catch(() => {}); gpsWake = null; }
+  keepAwake(false, "gps");
 }
 document.getElementById("gps-close").addEventListener("click", () => {
   if (gps && gps.start) { if (gps.state === "rec") gpsPause(); if (!confirm("Тренировка на паузе. Закрыть без сохранения?")) return; gpsDel("live", "live"); }

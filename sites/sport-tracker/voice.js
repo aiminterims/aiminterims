@@ -130,7 +130,6 @@ function parseFeeling(t) {
   return null;
 }
 // Words that are commands, not content of the note
-const FILLER = / (отметь[а-я]*|отмечай|запиши[а-я]*|записать|добавь[а-я]*|пожалуйста|у меня|сегодня|вчера|позавчера|была|был|было|тренировка|тренировку|самочувствие|я|мне|сделай|сделал[а-я]*|что|в|во|на|за|и|а|еще) /g;
 function buildNote(t, type) {
   const parts = [];
   const dist = parseDistance(t), dur = parseDuration(t), feel = parseFeeling(t);

@@ -293,25 +293,6 @@ function renderRecords() {
     c.appendChild(tr);
   }
 }
-function renderBodyDash() {
-  const c = document.getElementById("body-dash-card");
-  c.innerHTML = "";
-  c.append(headRow("Форма тела", "за 90 дней"));
-  const g = hh("div", "body-grid");
-  let any = false;
-  ["weight", "waist"].forEach((m) => {
-    const s = metricSeries(m).filter((e) => daysBetween(e.date, todayKey) <= 90);
-    if (!s.length) return; any = true;
-    const last = s[s.length - 1][m], first = s[0][m], d = Math.round((last - first) * 10) / 10;
-    const b = hh("div", "bd");
-    b.append(hh("div", "kpi-l", MET[m].name), hh("div", "kpi-v", `${fmt1(last)} ${MET[m].unit}`), hh("span", `kpi-d ${d < 0 ? "good" : d > 0 ? "bad" : ""}`, d ? `${d > 0 ? "▲" : "▼"} ${fmt1(Math.abs(d))}` : "="), sparkline(s.map((e) => e[m]), "#5B8DEF"));
-    g.appendChild(b);
-  });
-  if (!any) { c.appendChild(hh("div", "chart-empty", "Запишите вес и талию в «Замерах» — здесь появится динамика.")); return; }
-  c.appendChild(g);
-  const p = projectMetric("weight", 3, false);
-  if (p != null) c.appendChild(hh("div", "hint", `Цифровой двойник: через 3 месяца вес около ${fmt1(p)} кг при текущем темпе.`));
-}
 function renderYear() {
   const c = document.getElementById("year-card");
   c.innerHTML = "";
@@ -319,7 +300,7 @@ function renderYear() {
   const st = periodStats(`${y}-01-01`, todayKey);
   const day = daysBetween(`${y}-01-01`, todayKey) + 1;
   const pace = st.n / day;
-  c.append(headRow("Годовая цель", `${st.n} из ${yearlyGoal}`));
+  c.append(hh("div", "year-goal-h", `Годовая цель · ${st.n} из ${yearlyGoal}`));
   const bar = hh("div", "xp-bar year-bar"); const fill = hh("div", "xp-fill"); fill.style.width = `${Math.min(100, Math.round((st.n / yearlyGoal) * 100))}%`; bar.appendChild(fill); c.appendChild(bar);
   let txt;
   if (st.n >= yearlyGoal) txt = "Годовая цель выполнена!";
@@ -452,7 +433,7 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #E5E7EB;
 
 function renderDash() {
   if (curTab !== "dash") return;
-  [renderToday, renderLevel, renderKpi, renderReadiness, renderRecords, renderBodyDash, renderYear, renderChallenges, renderReports].forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+  [renderToday, renderLevel, renderKpi, renderReadiness, renderRecords, renderYear, renderChallenges, renderReports].forEach((f) => { try { f(); } catch (e) { console.error(e); } });
   const bal = muscleBalanceLine();
   if (bal) { const s = document.getElementById("muscle-stale"); if (s && !s.querySelector(".bal")) { s.append(document.createElement("br")); s.append(hh("span", "bal", bal)); } }
 }

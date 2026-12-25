@@ -165,17 +165,15 @@
     <div id="ex-list-main"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="weeks-panel">
     <div class="panel-head">
-      <span class="panel-title">Тренировки по неделям</span>
-      <span class="panel-meta">12 недель</span>
+      <span class="panel-title">По неделям</span>
+      <div class="seg weeks-seg" id="weeks-seg"><button type="button" data-m="n" class="on">Тренировки</button><button type="button" data-m="kcal">Калории</button></div>
     </div>
     <div class="chart" id="weeks-chart"></div>
+    <div id="kcal-card" hidden></div>
   </section>
 
-  <section class="panel" id="kcal-card"></section>
-
-  <section class="panel" id="body-dash-card"></section>
 
   <section class="panel" id="body-panel">
     <div class="panel-head">
@@ -226,8 +224,6 @@
     </div>
   </section>
 
-  <section class="panel" id="year-card"></section>
-
   <section class="panel">
     <div class="panel-head">
       <span class="panel-title" id="heat-title">Год</span>
@@ -235,6 +231,7 @@
     </div>
     <div class="heat-months" id="heat-months"></div>
     <div class="heatmap" id="heatmap"></div>
+    <div class="year-goal" id="year-card"></div>
   </section>
 
   <section class="panel" id="challenges-card"></section>
@@ -621,7 +618,6 @@
   </div>
 </div>
 <script src="./i18n.js"></script>
-<script src="./i18n-dict.js"></script>
 <script src="./anatomy.js"></script>
 <script src="./app.js"></script>
 <script src="./sets.js"></script>

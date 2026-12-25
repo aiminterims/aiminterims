@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "48";
+const APP_VER = "49";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -630,15 +630,18 @@ function beep(freq = 880, ms = 140, vol = 0.25) {
   } catch {}
 }
 const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
-async function keepAwake(on) {
+// one screen wake lock shared by the timer, rest, plank timer, camera and GPS: released only when nobody needs it
+const awakeFor = new Set();
+async function keepAwake(on, why = "timer") {
+  if (on) awakeFor.add(why); else awakeFor.delete(why);
   try {
-    if (on && "wakeLock" in navigator && !wakeLock) {
+    if (awakeFor.size && "wakeLock" in navigator && !wakeLock) {
       wakeLock = await navigator.wakeLock.request("screen");
       wakeLock.addEventListener("release", () => { wakeLock = null; });
-    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } else if (!awakeFor.size && wakeLock) { await wakeLock.release(); wakeLock = null; }
   } catch {}
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && T && T.running) keepAwake(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && awakeFor.size) { wakeLock = null; keepAwake(true, [...awakeFor][0]); } });
 
 function buildPhases() {
   if (tMode === "guided") return guidedPhases.map((p) => ({ ...p }));

@@ -37,12 +37,7 @@ document.getElementById("ex3d-slow").addEventListener("click", (e) => {
 document.getElementById("ex3d-say").addEventListener("click", () => {
   if (!ex3dMod) return;
   const t = ex3dMod.cuesText();
-  try {
-    speechSynthesis.cancel();
-    if (typeof pickVoice === "function" && !ruVoice) pickVoice();
-    const u = new SpeechSynthesisUtterance(t); u.lang = "ru-RU"; if (typeof ruVoice !== "undefined" && ruVoice) u.voice = ruVoice;
-    speechSynthesis.speak(u);
-  } catch (e) {}
+  speakAlways(t);
 });
 document.getElementById("ex3d-log").addEventListener("click", () => { const id = ex3dId; close3DDemo(); if (typeof openExercise === "function") openExercise(id); });
 
@@ -55,16 +50,5 @@ function demoBtn(exId) {
   return b;
 }
 // planned session lines with 3D buttons; falls back to plain lines for runs
-function sessionRows(ps) {
-  const lines = sessionLines(ps);
-  return lines.map((l, i) => {
-    const row = document.createElement("div");
-    row.className = "dp-line dp-row";
-    const t = document.createElement("span"); t.textContent = l; row.appendChild(t);
-    const id = !ps.run && ps.items[i] && ps.items[i].exId;
-    if (id && has3D(id)) row.appendChild(demoBtn(id));
-    return row;
-  });
-}
 
 document.getElementById("exs-3d").addEventListener("click", () => { const id = exOpen; if (!id) return; closeExercise(); open3DDemo(id); });

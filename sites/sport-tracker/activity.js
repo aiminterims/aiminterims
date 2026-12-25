@@ -218,9 +218,7 @@ function renderKcalCard() {
     for (let j = 0; j < 7; j++) { const d = new Date(m); d.setDate(m.getDate() + j); n += dayKcal(keyOf(d)); }
     weeks.push({ m, n });
   }
-  const head = h("div", "panel-head");
-  head.append(h("span", "panel-title", "Калории по неделям"), h("span", "panel-meta", `эта неделя ${fmtInt(weeks[11].n)} ккал`));
-  c.appendChild(head);
+
   const W = 340, H = 120, padB = 16, padT = 16;
   const max = Math.max(500, ...weeks.map((w) => w.n));
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Калории за 12 недель: ${weeks.map((w) => w.n).join(", ")}` });
@@ -234,9 +232,17 @@ function renderKcalCard() {
   });
   const chart = h("div", "chart"); chart.appendChild(svg); c.appendChild(chart);
   const w = kcalWeight();
-  c.appendChild(h("div", "hint kcal-hint", `Оценка по виду тренировки и времени · ${w.known ? `вес ${fmt1(w.kg)} кг` : "вес 75 кг — запишите вес в «Замерах»"}`));
+  c.appendChild(h("div", "hint kcal-hint", `эта неделя ${fmtInt(weeks[11].n)} ккал · ${w.known ? `вес ${fmt1(w.kg)} кг` : "вес 75 кг — запишите вес в «Замерах»"}`));
 }
 
+// "По неделям": workouts or calories, one panel
+document.getElementById("weeks-seg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const kc = b.dataset.m === "kcal";
+  document.querySelectorAll("#weeks-seg button").forEach((x) => x.classList.toggle("on", x === b));
+  document.getElementById("weeks-chart").hidden = kc;
+  document.getElementById("kcal-card").hidden = !kc;
+});
 if (typeof render === "function") {
   const _render = render;
   render = function () { _render(); try { renderKcalSummary(); } catch (e) {} };

@@ -283,7 +283,7 @@ function startCount() {
     if (n > 0) { $("cam-hint").textContent = String(n); camSay(String(n), true); n--; setTimeout(tick, 1000); return; }
     camRunning = true; $("cam-go").disabled = false; $("cam-go").textContent = "Стоп";
     $("cam-hint").textContent = "Начинайте"; camSay("Начинайте", true);
-    if (typeof keepAwake === "function") keepAwake(true);
+    keepAwake(true, "camera");
   };
   tick();
 }
@@ -300,7 +300,7 @@ function stopCount() {
     $("cam-hint").textContent = txt.replace(/^Стоп\. /, "");
     camSay(txt, true);
   }
-  if (typeof keepAwake === "function") keepAwake(false);
+  keepAwake(false, "camera");
   updateHud();
 }
 function saveCamSet() {

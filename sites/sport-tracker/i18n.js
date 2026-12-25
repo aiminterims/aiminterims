@@ -177,3 +177,6 @@ function i18nStart() {
   btn.addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); });
   document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); } });
 })();
+
+// the dictionary (~170 KB) is only needed for English and Italian; Russian is the source language
+if (LANG !== "ru") document.write('<script src="./i18n-dict.js"><\/script>');

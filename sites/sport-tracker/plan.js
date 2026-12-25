@@ -579,7 +579,6 @@ function planProgress(k) {
   ps.items.forEach((it) => { t += it.sets; d += Math.min(it.sets, loggedSets(k, it.exId).length); });
   return { ps, done: d, total: t };
 }
-function setLabel(x) { return x.t != null ? fmtTime(x.t) : x.w != null ? `${fmt1(x.w)} кг × ${x.r ?? "?"}` : `${x.r} повт.`; }
 function exNameBtn(id, cls = "ex-link") {
   const b = h("button", cls, exInfo(id).name); b.type = "button";
   b.setAttribute("aria-label", `История: ${exInfo(id).name}`);
@@ -596,7 +595,6 @@ function updateSet(k, exId, i, vals) {
 }
 // ---------- per-set timer for timed exercises (plank): 3-2-1, countdown to the target, then counts up ----------
 let setTimer = null;
-const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 function setTimerSay(t) { try { if (typeof speakAlways === "function") speakAlways(t); } catch (e) {} }
 function setTimerPaint() {
   const T = setTimer; if (!T) return;
@@ -604,7 +602,7 @@ function setTimerPaint() {
   const now = Date.now();
   if (now < T.go) { b.textContent = String(Math.ceil((T.go - now) / 1000)); b.className = "pl-timer prep"; return; }
   const el = Math.floor((now - T.go) / 1000), left = T.target - el;
-  b.textContent = left > 0 ? fmtClock(left) : `+${fmtClock(-left)}`;
+  b.textContent = left > 0 ? fmtSec(left) : `+${fmtSec(-left)}`;
   b.className = "pl-timer " + (left > 0 ? "run" : "over");
 }
 function setTimerTick() {
@@ -624,13 +622,13 @@ function startSetTimer(key, target, onStop) {
   if (setTimer) stopSetTimer(false);
   setTimer = { key, target: Math.max(5, target || 30), go: Date.now() + 3000, onStop, lastSaid: 0 };
   setTimer.iv = setInterval(setTimerTick, 200);
-  if (typeof keepAwake === "function") keepAwake(true);
+  keepAwake(true, "set");
   setTimerTick();
 }
 function stopSetTimer(save = true) {
   const T = setTimer; if (!T) return;
   clearInterval(T.iv); setTimer = null;
-  if (typeof keepAwake === "function") keepAwake(false);
+  keepAwake(false, "set");
   const held = Date.now() > T.go ? Math.round((Date.now() - T.go) / 1000) : 0;
   if (save && held > 0) { setTimerSay(`Стоп. ${spokenTime(held)}`); T.onStop(held); }
   else renderDayPlan();
@@ -648,7 +646,7 @@ paintRestSetting();
 function restTick() {
   if (!rest) return;
   const left = Math.ceil((rest.end - Date.now()) / 1000);
-  document.getElementById("rest-t").textContent = fmtClock(Math.max(0, left));
+  document.getElementById("rest-t").textContent = fmtSec(Math.max(0, left));
   document.getElementById("rest-fill").style.width = `${Math.max(0, Math.min(100, (left / rest.total) * 100))}%`;
   if (left === 10 && !rest.s10) { rest.s10 = true; setTimerSay("Десять секунд"); }
   if (left <= 3 && left > 0 && rest.last !== left) { rest.last = left; beep(880, 90); }
@@ -664,14 +662,14 @@ function startRest(nextLabel) {
   document.getElementById("rest-next").textContent = nextLabel ? `далее: ${nextLabel}` : "";
   document.getElementById("rest-bar").hidden = false;
   rest.iv = setInterval(restTick, 250);
-  if (typeof keepAwake === "function") keepAwake(true);
+  keepAwake(true, "rest");
   restTick();
 }
 function stopRest() {
   if (!rest) return;
   clearInterval(rest.iv); rest = null;
   document.getElementById("rest-bar").hidden = true;
-  if (typeof keepAwake === "function" && !setTimer) keepAwake(false);
+  keepAwake(false, "rest");
 }
 document.getElementById("rest-skip").addEventListener("click", stopRest);
 document.getElementById("rest-plus").addEventListener("click", () => { if (rest) { rest.end += 15000; rest.total += 15; restTick(); } });

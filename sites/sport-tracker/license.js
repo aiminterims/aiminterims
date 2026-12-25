@@ -115,3 +115,5 @@ function licRemind() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { licPaint(); if (Date.now() - (lic.checkedAt || 0) > 6 * 3600e3) licRefresh(); } });
   setInterval(licPaint, 60e3);
 })();
+
+try { document.getElementById("app-ver").textContent = `Sport Angels · v${APP_VER}`; } catch (e) {}

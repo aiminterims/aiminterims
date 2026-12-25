@@ -340,7 +340,7 @@ function prefillFromSuggestion() {
     if (set.w == null && ex.kind !== "time") delete set.w;
     ["set-w", "set-r", "set-ex"].forEach((f) => { document.getElementById(f).value = ""; });
     document.getElementById("set-n").value = 4;
-    if (dayKey === todayKey && typeof addAdhoc === "function") {
+    if (dayKey === keyOf(new Date()) && typeof addAdhoc === "function") {
       // today: a checklist of n sets — tick each one, rest timer runs between them, weight carries down
       addAdhoc(dayKey, id, [set], n);
       document.getElementById("set-hint").textContent = `${ex.name}: отмечайте подходы галочкой`;

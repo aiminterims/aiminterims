@@ -30,6 +30,15 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
+const APP_VER = "44";
+// an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
+function checkDayRollover() {
+  if (keyOf(new Date()) === todayKey) return;
+  const busy = (typeof rest !== "undefined" && rest) || (typeof setTimer !== "undefined" && setTimer) || (typeof gps !== "undefined" && gps && gps.start) || (typeof T !== "undefined" && T && T.running) || (typeof dayKey !== "undefined" && dayKey);
+  if (!busy) location.reload();
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkDayRollover(); });
+setInterval(checkDayRollover, 60000);
 const dowOf = (dt) => (dt.getDay() + 6) % 7; // Monday = 0
 function dateFromKey(k) {
   const [y, m, d] = k.split("-").map(Number);

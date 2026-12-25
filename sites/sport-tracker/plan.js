@@ -669,7 +669,7 @@ function setRow(k, it, i, got, extra) {
     afterSetChange();
     // rest before the next set of the same exercise; none after its last set
     const nowDone = loggedSets(k, it.exId).length;
-    if (nowDone < it.sets && k === todayKey) startRest(`${ex.name}, подход ${nowDone + 1}`);
+    if (nowDone < it.sets && k === keyOf(new Date())) startRest(`${ex.name}, подход ${nowDone + 1}`);
     else stopRest();
   });
   return row;

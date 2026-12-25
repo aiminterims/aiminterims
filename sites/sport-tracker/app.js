@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "47";
+const APP_VER = "48";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -145,8 +145,11 @@ function closeDay() { document.getElementById("day-backdrop").hidden = true; day
 document.getElementById("day-done").addEventListener("click", () => { dayDraft.done = !dayDraft.done; renderDaySheet(); });
 document.getElementById("day-backdrop").addEventListener("click", (e) => { if (e.target.id === "day-backdrop") closeDay(); });
 document.getElementById("day-save").addEventListener("click", () => {
-  const k = dayKey;
+  let k = dayKey;
   if (!k) return;
+  // saving a coming day as done → it was today's workout
+  const fromFuture = dayDraft.done && !done[k] && k > keyOf(new Date()) ? k : null;
+  if (fromFuture) { k = typeof pullToToday === "function" ? pullToToday(k) : keyOf(new Date()); if (details[k] && !dayDraft.type && details[k].type) dayDraft.type = details[k].type; }
   const note = document.getElementById("day-note").value.trim();
   const prevDet = details[k] ? { ...details[k] } : null;
   const next = {};
@@ -154,10 +157,12 @@ document.getElementById("day-save").addEventListener("click", () => {
   if (note) next.note = note;
   const act = typeof actClean === "function" ? actClean(dayDraft.type, dayDraft.act) : {};
   if (dayDraft.type && Object.keys(act).length) next.act = act;
-  if (Object.keys(next).length) details[k] = next; else delete details[k];
+  if (fromFuture) { if (Object.keys(next).length) details[k] = { ...(details[k] || {}), ...next }; }
+  else if (Object.keys(next).length) details[k] = next; else delete details[k];
   saveDetails();
   const restore = () => { if (prevDet) details[k] = prevDet; else delete details[k]; saveDetails(); };
   closeDay();
+  if (fromFuture) { done[k] = true; saveDone(done); render(); showToast((fromFuture === addDaysKey(keyOf(new Date()), 1) ? "Записано на сегодня, а не на завтра" : "Записано на сегодня, а не на будущий день")); return; }
   if (!!done[k] !== dayDraft.done) setDay(k, dayDraft.done, { extraUndo: restore });
   else { render(); showToast(`${k === todayKey ? "Сегодня" : shortDate(k)}: сохранено`, () => { restore(); render(); }); }
 });
@@ -1405,6 +1410,13 @@ function shortDate(k) {
 }
 
 function setDay(k, value, { quiet = false, extraUndo = null } = {}) {
+  // a workout can't be done in the future: marking a coming day means it was done today
+  if (value && k > keyOf(new Date())) {
+    const from = k;
+    k = typeof pullToToday === "function" ? pullToToday(k) : keyOf(new Date());
+    if (done[k]) { render(); showToast("Записано на сегодня как дополнительная тренировка. План сдвинулся на одну тренировку вперёд"); return; }
+    if (!quiet) { done[k] = true; saveDone(done); render(); showToast((from === addDaysKey(keyOf(new Date()), 1) ? "Записано на сегодня, а не на завтра" : "Записано на сегодня, а не на будущий день"), () => { delete done[k]; saveDone(done); render(); }); return; }
+  }
   const before = unlockedIds();
   const was = !!done[k];
   if (value) done[k] = true; else delete done[k];

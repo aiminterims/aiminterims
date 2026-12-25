@@ -153,7 +153,7 @@ function phaseDates(i) {
   const startW = goal.phases.slice(0, i).reduce((a, p) => a + p[1], 0);
   return { from: addDaysKey(plan.start, startW * 7), to: addDaysKey(plan.start, (startW + goal.phases[i][1]) * 7 - 1) };
 }
-function isPlanDay(k) { return !!(plan && planWeek(k) && plan.days.includes(dowOf(dateFromKey(k)))); }
+function isPlanDay(k) { return !!(plan && planWeek(k) && (plan.moved?.[k] != null || plan.days.includes(dowOf(dateFromKey(k))))); }
 // training days in the order they come within a plan week (a plan week starts on the plan's start day)
 function planDayOrder() { const s0 = dowOf(dateFromKey(plan.start)); return [...plan.days].sort((a, b) => ((a - s0 + 7) % 7) - ((b - s0 + 7) % 7)); }
 function planDaysInWeek(w) { const s0 = dowOf(dateFromKey(plan.start)); return planDayOrder().map((d) => addDaysKey(plan.start, w * 7 + ((d - s0 + 7) % 7))); }
@@ -170,10 +170,33 @@ function weekAdjust(w) {
   if (c1 === 1 && c2 === 1) return { f: 1.025, note: "Две недели всё по плану — веса подняты на 2,5%." };
   return { f: 1, note: "" };
 }
+// a session done earlier than scheduled moves the whole sequence: plan.moved = { day: session index done that day },
+// plan.extra = { day: number of additional sessions done that day } — every later day gets the next session
 function sessionIndex(k) {
+  if (plan.moved?.[k] != null) return plan.moved[k];
   const sorted = planDayOrder();
   const w = planWeek(k).week;
-  return w * sorted.length + sorted.indexOf(dowOf(dateFromKey(k)));
+  const shift = Object.entries(plan.extra || {}).reduce((a, [d, n]) => a + (d < k ? n : 0), 0);
+  return w * sorted.length + sorted.indexOf(dowOf(dateFromKey(k))) + shift;
+}
+// a workout from a future day done today goes on today's date; the future day then offers the next session
+function pullToToday(k) {
+  const t = keyOf(new Date());
+  if (k <= t) return k;
+  const ps = plan && isPlanDay(k) ? plannedSession(k) : null;
+  if (ps) {
+    const idxK = sessionIndex(k);
+    plan.moved = plan.moved || {}; plan.extra = plan.extra || {};
+    const tp = isPlanDay(t) ? plannedSession(t) : null;
+    const tStarted = tp && (!!done[t] || (!tp.run && planProgress(t).done > 0));
+    if (tp && !tStarted) { const idxT = sessionIndex(t); plan.moved[t] = idxK; plan.moved[k] = idxT; }   // swap: today's session moves to that day
+    else if (!tp) { plan.moved[t] = idxK; plan.extra[t] = (plan.extra[t] || 0) + 1; } // rest day used for training: one extra session
+    else plan.extra[t] = (plan.extra[t] || 0) + 1;                                      // today's session is done too: an extra one
+    savePlan();
+    // hand over weights typed in that day's checklist
+    Object.keys(planDraft).forEach((key) => { if (key.startsWith(k + "|")) { planDraft[t + key.slice(k.length)] = planDraft[key]; delete planDraft[key]; } });
+  }
+  return t;
 }
 const round25 = (v) => Math.max(2.5, Math.round(v / 2.5) * 2.5);
 function bestE1rm(exId, until = todayKey) {
@@ -748,6 +771,14 @@ function setRow(k, it, i, got, extra) {
     const sets = rows.map(readRow).filter((o) => Object.keys(o).length);
     if (!sets.length) { showToast("Укажите вес или повторы"); return; }
     rows.forEach((r) => delete planDraft[`${k}|${it.exId}|${r.dataset.i}`]);
+    if (k > keyOf(new Date())) {
+      const t = pullToToday(k);
+      addSets(t, it.exId, sets, { quiet: true });
+      closeDay(); openDay(t);
+      if (sets.length < it.sets) startRest(`${ex.name}, подход ${loggedSets(t, it.exId).length + 1}`);
+      showToast("Записано на сегодня. План сдвинулся на одну тренировку вперёд");
+      return;
+    }
     addSets(k, it.exId, sets, { quiet: true });
     afterSetChange();
     // rest before the next set of the same exercise; none after its last set
@@ -844,6 +875,12 @@ function renderDayPlan() {
   if (!all) {
     const b = h("button", "ghost-btn dp-go", pr.done ? "Отметить остальное выполненным" : "Выполнено по плану"); b.type = "button";
     b.addEventListener("click", () => {
+      if (k > keyOf(new Date())) {
+        const t = pullToToday(k);
+        closeDay(); executePlan(t);
+        showToast("Записано на сегодня. План сдвинулся на одну тренировку вперёд");
+        return;
+      }
       if (ps.run) executePlan(k);
       else box.querySelectorAll(".pl-ex").forEach((blk) => { const c = [...blk.querySelectorAll(".pl-set:not(.on) .pl-check")].pop(); if (c) c.click(); });
       dayDraft.done = true; if (!dayDraft.type && details[k]?.type) dayDraft.type = details[k].type;

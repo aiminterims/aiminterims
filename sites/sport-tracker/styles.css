@@ -1429,3 +1429,5 @@ html.lic-locked body { overflow: hidden; }
 .leaflet-control-attribution { background: rgba(16, 19, 26, 0.7) !important; color: var(--ink-dim) !important; font-size: 10px; }
 .leaflet-control-attribution a { color: var(--ink-dim) !important; }
 .gps-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6); }
+.day-adhoc .pl-ex { margin-bottom: 10px; }
+.pl-ex-x { margin-left: 4px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--ink-dim); font-size: 13px; flex: none; }

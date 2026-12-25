@@ -609,17 +609,19 @@ function setRow(k, it, i, got, extra) {
     inp.value = val ?? ""; inp.dataset.f = field;
     inp.setAttribute("aria-label", `${ex.name}, подход ${i + 1}: ${unit}`);
     inp.addEventListener("focus", () => inp.select());
+    // carry the value down to the next sets that are not ticked and were not edited by hand
+    const carry = () => {
+      row.parentElement.querySelectorAll(".pl-set:not(.on)").forEach((r) => {
+        const j = Number(r.dataset.i);
+        if (j > i && !planDraft[`${k}|${it.exId}|${j}`]) { const o = r.querySelector(`input[data-f="${field}"]`); if (o) o.value = inp.value; }
+      });
+    };
+    inp.addEventListener("input", carry);
     inp.addEventListener("change", () => {
-      const num = inp.value === "" ? null : Number(inp.value);
+      const num = inp.value === "" ? null : Number(inp.value.replace(",", "."));
       if (isDone) updateSet(k, it.exId, i, { [field]: num });
-      else {
-        planDraft[key] = { ...(planDraft[key] || v), [field]: num };
-        // carry the new value down to the next sets that were not touched yet
-        row.parentElement.querySelectorAll(".pl-set:not(.on)").forEach((r) => {
-          const j = Number(r.dataset.i);
-          if (j > i && !planDraft[`${k}|${it.exId}|${j}`]) { const o = r.querySelector(`input[data-f="${field}"]`); if (o) o.value = inp.value; }
-        });
-      }
+      else planDraft[key] = { ...(planDraft[key] || v), [field]: num };
+      carry();
     });
     wrap.append(inp, h("span", "pl-unit", unit));
     fields.appendChild(wrap);
@@ -677,7 +679,58 @@ document.getElementById("day-other").addEventListener("click", () => {
   const w = document.getElementById("day-sets-wrap"); w.dataset.open = "1"; renderDayPlan();
   document.getElementById("set-ex").focus();
 });
+function exCard(k, it, onRemove) {
+  const got = loggedSets(k, it.exId), ek = `${k}|${it.exId}`;
+  const blk = h("div", "pl-ex" + (got.length >= it.sets ? " done" : ""));
+  const head = h("div", "pl-ex-head");
+  head.append(exNameBtn(it.exId), h("span", "pl-ex-count", `${Math.min(got.length, it.sets)}/${it.sets}`));
+  if (typeof has3D === "function" && has3D(it.exId)) head.appendChild(demoBtn(it.exId));
+  if (onRemove) {
+    const x = h("button", "pl-ex-x"); x.type = "button"; x.textContent = "✕";
+    x.setAttribute("aria-label", `Убрать из тренировки: ${exInfo(it.exId).name}`);
+    x.addEventListener("click", onRemove);
+    head.appendChild(x);
+  }
+  blk.appendChild(head);
+  const n = Math.max(it.sets + (planExtra[ek] || 0), got.length);
+  for (let i = 0; i < n; i++) blk.appendChild(setRow(k, it, i, got, i >= it.sets));
+  const more = h("button", "pl-more", "+ подход"); more.type = "button";
+  more.addEventListener("click", () => { planExtra[ek] = Math.max(planExtra[ek] || 0, got.length - it.sets) + 1; renderDayPlan(); });
+  blk.appendChild(more);
+  return blk;
+}
+
+// ---------- exercises added by hand for today: the same set-by-set checklist (ticks, rest timer, weight carried down) ----------
+const LS_ADHOC = "sport.adhoc";
+let adhoc = loadJSON(LS_ADHOC, {});
+(function pruneAdhoc() { const old = addDaysKey(todayKey, -14); Object.keys(adhoc).forEach((d) => { if (d < old) delete adhoc[d]; }); })();
+const saveAdhoc = () => localStorage.setItem(LS_ADHOC, JSON.stringify(adhoc));
+function addAdhoc(k, exId, sets, n) {
+  const ps = plannedSession(k);
+  if (ps && ps.items && ps.items.some((it) => it.exId === exId)) { const ek = `${k}|${exId}`; planExtra[ek] = (planExtra[ek] || 0) + n; return; }
+  const list = adhoc[k] || (adhoc[k] = []);
+  const ex = list.find((it) => it.exId === exId);
+  const base = sets[0] || {};
+  if (ex) ex.sets += n;
+  else list.push({ exId, sets: n, ...(base.t != null ? { t: base.t } : {}), ...(base.w != null ? { w: base.w } : {}), ...(base.r != null ? { r: base.r } : {}) });
+  saveAdhoc();
+}
+function adhocItems(k) { return adhoc[k] || []; }
+function renderAdhoc() {
+  let box = document.getElementById("day-adhoc");
+  const list = document.getElementById("day-sets");
+  if (!box && list) { box = h("div", "day-adhoc"); box.id = "day-adhoc"; list.parentNode.insertBefore(box, list); }
+  if (!box) return;
+  box.innerHTML = "";
+  if (!dayKey) return;
+  adhocItems(dayKey).forEach((it) => box.appendChild(exCard(dayKey, it, () => {
+    adhoc[dayKey] = adhocItems(dayKey).filter((x) => x !== it);
+    if (!adhoc[dayKey].length) delete adhoc[dayKey];
+    saveAdhoc(); afterSetChange();
+  })));
+}
 function renderDayPlan() {
+  renderAdhoc();
   const box = document.getElementById("day-plan");
   if (!box) return;
   if (planDayShown !== dayKey) { planDayShown = dayKey; const w = document.getElementById("day-sets-wrap"); if (w) w.dataset.open = ""; }
@@ -686,7 +739,7 @@ function renderDayPlan() {
   const other = document.getElementById("day-other"), wrap = document.getElementById("day-sets-wrap");
   const strength = pr && !pr.ps.run;
   if (other && wrap) {
-    const extraLogged = strength && (setsLog[dayKey] || []).some((e) => !pr.ps.items.some((it) => it.exId === e.ex));
+    const extraLogged = strength && ((setsLog[dayKey] || []).some((e) => !pr.ps.items.some((it) => it.exId === e.ex)) || adhocItems(dayKey).length > 0);
     other.hidden = !strength || extraLogged || wrap.dataset.open === "1";
     wrap.hidden = strength && !extraLogged && wrap.dataset.open !== "1";
     document.getElementById("day-sets-label").textContent = strength ? "Другие упражнения" : "Подходы";
@@ -702,20 +755,7 @@ function renderDayPlan() {
   box.appendChild(pg);
   if (ps.run) box.appendChild(h("div", "dp-line", sessionLines(ps)[0]));
   else {
-    ps.items.forEach((it) => {
-      const got = loggedSets(k, it.exId), ek = `${k}|${it.exId}`;
-      const blk = h("div", "pl-ex" + (got.length >= it.sets ? " done" : ""));
-      const head = h("div", "pl-ex-head");
-      head.append(exNameBtn(it.exId), h("span", "pl-ex-count", `${Math.min(got.length, it.sets)}/${it.sets}`));
-      if (typeof has3D === "function" && has3D(it.exId)) head.appendChild(demoBtn(it.exId));
-      blk.appendChild(head);
-      const n = Math.max(it.sets + (planExtra[ek] || 0), got.length);
-      for (let i = 0; i < n; i++) blk.appendChild(setRow(k, it, i, got, i >= it.sets));
-      const more = h("button", "pl-more", "+ подход"); more.type = "button";
-      more.addEventListener("click", () => { planExtra[ek] = Math.max(planExtra[ek] || 0, got.length - it.sets) + 1; renderDayPlan(); });
-      blk.appendChild(more);
-      box.appendChild(blk);
-    });
+    ps.items.forEach((it) => box.appendChild(exCard(k, it)));
   }
   if (!all) {
     const b = h("button", "ghost-btn dp-go", pr.done ? "Отметить остальное выполненным" : "Выполнено по плану"); b.type = "button";

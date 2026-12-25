@@ -282,6 +282,7 @@ function renderDaySets() {
   // on a plan day the planned exercises live in the checklist above; here only the rest
   const ps = typeof plannedSession === "function" ? plannedSession(dayKey) : null;
   const planned = new Set(ps && ps.items ? ps.items.map((it) => it.exId) : []);
+  if (typeof adhocItems === "function") adhocItems(dayKey).forEach((it) => planned.add(it.exId)); // shown as a checklist above
   (setsLog[dayKey] || []).filter((e) => !planned.has(e.ex)).forEach((e) => {
     const row = document.createElement("div"); row.className = "dset";
     const name = document.createElement("button"); name.type = "button"; name.className = "dset-name ex-link"; name.textContent = exInfo(e.ex).name;
@@ -337,9 +338,16 @@ function prefillFromSuggestion() {
     const id = exIdFromName(name), ex = exInfo(id);
     const set = ex.kind === "time" ? { t: r } : { ...(w > 0 ? { w: Math.round(w * 10) / 10 } : {}), r: r > 0 ? r : null };
     if (set.w == null && ex.kind !== "time") delete set.w;
-    addSets(dayKey, id, Array.from({ length: n }, () => ({ ...set })), { quiet: true });
-    ["set-w", "set-r"].forEach((f) => { document.getElementById(f).value = ""; });
+    ["set-w", "set-r", "set-ex"].forEach((f) => { document.getElementById(f).value = ""; });
     document.getElementById("set-n").value = 4;
+    if (dayKey === todayKey && typeof addAdhoc === "function") {
+      // today: a checklist of n sets — tick each one, rest timer runs between them, weight carries down
+      addAdhoc(dayKey, id, [set], n);
+      document.getElementById("set-hint").textContent = `${ex.name}: отмечайте подходы галочкой`;
+      renderDaySets(); renderDayPlan();
+      return;
+    }
+    addSets(dayKey, id, Array.from({ length: n }, () => ({ ...set })), { quiet: true });
     const cmp = compareToPrev(id, dayKey);
     document.getElementById("set-hint").textContent = cmp && cmp.record ? `${ex.name}: новый рекорд!` : `${ex.name}: записано`;
     renderDaySets(); syncDayDone();

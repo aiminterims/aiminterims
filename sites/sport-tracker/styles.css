@@ -1432,3 +1432,4 @@ html.lic-locked body { overflow: hidden; }
 .day-adhoc .pl-ex { margin-bottom: 10px; }
 .pl-ex-x { margin-left: 4px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--ink-dim); font-size: 13px; flex: none; }
 .app-ver { text-align: center; margin-top: 10px; opacity: .7; }
+.spine-note { color: var(--ink); border-left: 3px solid #E0A458; padding-left: 10px; }

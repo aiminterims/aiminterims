@@ -18,6 +18,10 @@ const GOALS = [
   { id: "women_glute", name: "Женская: фулбоди + ягодицы", aud: "women", desc: "Фулбоди с акцентом на ягодицы и ноги, плюс верх тела", tpl: "women_glute", phases: [["База", 8], ["Гипертрофия", 16], ["Сила", 8], ["Гипертрофия", 12], ["Восстановление", 8]] },
   // men-focused: classic Push/Pull/Legs — the most common split for mass + strength (StrengthLog, BarBend, Men's Health)
   { id: "men_ppl", name: "Мужская: Push/Pull/Legs", aud: "men", desc: "Классический сплит тяни-толкай-ноги на массу и силу", tpl: "ppl", phases: [["База", 8], ["Гипертрофия", 16], ["Сила", 8], ["Гипертрофия", 12], ["Восстановление", 8]] },
+  // spine problems: no axial (vertical) load on the spine — no barbell on the shoulders, deadlifts, standing or overhead presses;
+  // legs via leg press / hip thrust / leg curl & extension, back via chest-supported and seated rows, core via McGill's "big three";
+  // moderate loads (no near-max phase), hip thrusts as the deadlift substitute (UCI Health spine surgeon), McGill big three (Harvard Health)
+  { id: "spine", name: "Берегу спину: без осевой нагрузки", spine: true, desc: "Мышцы растут без вертикальной нагрузки на позвоночник: тренажёры сидя и лёжа, упор грудью, ягодичный мост, укрепление кора", tpl: "spine_safe", phases: [["Стабилизация", 8], ["Мышцы", 16], ["Сила-щадящая", 8], ["Мышцы", 12], ["Восстановление", 8]] },
   // teen/adolescent: technique-first, moderate reps, no near-max loads, full-body, built-in rest days —
   // follows the NSCA youth resistance training position stand (supervised, age-appropriate load, no 1RM maxing out)
   { id: "teen_fit", name: "Подростковая: лёгкая фулбоди", aud: "teen", desc: "Техника и лёгкие веса, без форсирования нагрузки — безопасно для растущего организма", tpl: "teen_full", phases: [["Техника", 12], ["Развитие-подр", 16], ["Сила-подр", 12], ["Поддержание-подр", 12]] },
@@ -25,6 +29,7 @@ const GOALS = [
 const GOAL_BY_ID = Object.fromEntries(GOALS.map((g) => [g.id, g]));
 const PHASE_COLORS = {
   "База": "#5B8DEF", "Сила": "#E0A458", "Пик": "#E57A6A", "Поддержание": "#45B8A6", "Восстановление": "#8B93A3", "Гипертрофия": "#B07FE0", "Жиросжигание": "#E0A458", "Развитие": "#45B8A6", "Объём": "#45B8A6", "Скорость": "#E57A6A", "Темп": "#E0A458", "Подводка": "#B07FE0",
+  "Стабилизация": "#45B8A6", "Мышцы": "#B07FE0", "Сила-щадящая": "#E0A458",
   "Техника": "#45B8A6", "Развитие-подр": "#5B8DEF", "Сила-подр": "#E0A458", "Поддержание-подр": "#8B93A3",
 };
 // sets × reps @ % of estimated 1RM
@@ -33,6 +38,8 @@ const SCHEME = {
   "Развитие": { s: 4, r: 8, pct: 0.70 }, "Сила": { s: 4, r: 5, pct: 0.80 }, "Пик": { s: 5, r: 3, pct: 0.87 },
   "Поддержание": { s: 4, r: 6, pct: 0.75 }, "Восстановление": { s: 4, r: 10, pct: 0.55 },
   "Объём": { s: 4, r: 8, pct: 0.70 }, "Скорость": { s: 4, r: 6, pct: 0.75 }, "Темп": { s: 4, r: 6, pct: 0.75 }, "Подводка": { s: 4, r: 5, pct: 0.70 },
+  // spine phases: moderate loads only, higher reps, never near-maximal
+  "Стабилизация": { s: 4, r: 15, pct: 0.5 }, "Мышцы": { s: 4, r: 12, pct: 0.62 }, "Сила-щадящая": { s: 4, r: 10, pct: 0.68 },
   // teen phases: capped well short of near-maximal loads, higher reps, lower volume per NSCA youth guidance
   "Техника": { s: 3, r: 12, pct: 0.5 }, "Развитие-подр": { s: 3, r: 12, pct: 0.55 }, "Сила-подр": { s: 3, r: 10, pct: 0.6 }, "Поддержание-подр": { s: 3, r: 12, pct: 0.5 },
 };
@@ -76,6 +83,11 @@ const TEMPLATES = [
     { title: "Push (грудь, плечи, трицепс)", items: ["bench", "ohp", "dips", "triceps"] },
     { title: "Pull (спина, бицепс)", items: ["row", "pullup", "cablerow", "curl"] },
     { title: "Legs (ноги)", items: ["squat", "rdl", "lunge", "calf"] }] },
+  // spine-safe full-body: nothing loads the spine vertically; every session has a back-supported leg move, a supported pull, a supported press and core stability
+  { id: "spine_safe", name: "Без осевой нагрузки", spine: true, days: [0, 2, 4], sessions: [
+    { title: "Спина бережно A", items: ["legpress", "chestrow", "dbpress", "legcurl", "birddog"] },
+    { title: "Спина бережно B", items: ["hipthrust", "pulldown", "machinepress", "legext", "sideplank"] },
+    { title: "Спина бережно C", items: ["legpress", "facepull", "incline", "seatedcalf", "curlup"] }] },
   // teen/adolescent: full-body, technique-first, bodyweight-leaning, built-in rest days between sessions
   { id: "teen_full", name: "Подростковая фулбоди", days: [0, 2, 4], sessions: [
     { title: "Техника A", items: ["squat", "pushup", "dbrow", "plank"] },
@@ -230,7 +242,7 @@ function checkpoints() {
 const MAIN_LIFTS = ["bench", "squat", "deadlift", "ohp", "pullup"];
 function checkpointCompare() {
   const rows = [];
-  MAIN_LIFTS.forEach((id) => {
+  (GOAL_BY_ID[plan.goal]?.spine ? ["legpress", "hipthrust", "chestrow", "pulldown", "dbpress"] : MAIN_LIFTS).forEach((id) => {
     const before = exSessions(id).filter((s) => s.date < plan.start);
     const after = exSessions(id).filter((s) => s.date >= plan.start);
     if (!before.length && !after.length) return;
@@ -252,7 +264,11 @@ function checkpointCompare() {
 // ---------- guided warm-up / cool-down (runs in the timer) ----------
 function warmupSteps(k = todayKey) {
   const ps = plannedSession(k);
-  const steps = [
+  const spine = plan && GOAL_BY_ID[plan.goal]?.spine;
+  const steps = spine ? [
+    ["Плечи: круги руками вперёд и назад", 30], ["Кошка-верблюд плавно, без крайних положений", 45], ["Ягодичный мост без веса", 40],
+    ["Птица-собака, по очереди", 60], ["Ходьба на месте", 60],
+  ] : [
     ["Вращения головой и плечами", 30], ["Круги руками вперёд и назад", 30], ["Наклоны и повороты корпуса", 30],
     ["Вращения тазом и коленями", 30], ["Приседания без веса", 40], ["Выпады на месте", 40], ["Бег на месте или прыжки", 60],
   ];
@@ -261,7 +277,7 @@ function warmupSteps(k = todayKey) {
     const top = ps.items.find((it) => it.w);
     if (top) {
       const n = exInfo(top.exId).name.toLowerCase();
-      steps.push([`Разминочный подход: ${n}, пустой гриф × 10`, 60], [`${n}: ${fmt1(round25(top.w * 0.5))} кг × 5`, 75], [`${n}: ${fmt1(round25(top.w * 0.7))} кг × 3`, 90], [`${n}: ${fmt1(round25(top.w * 0.85))} кг × 1`, 90]);
+      steps.push([spine ? `Разминочный подход: ${n}, лёгкий вес × 12` : `Разминочный подход: ${n}, пустой гриф × 10`, 60], ...(spine ? [[`${n}: ${fmt1(round25(top.w * 0.6))} кг × 8`, 75]] : [[`${n}: ${fmt1(round25(top.w * 0.5))} кг × 5`, 75], [`${n}: ${fmt1(round25(top.w * 0.7))} кг × 3`, 90], [`${n}: ${fmt1(round25(top.w * 0.85))} кг × 1`, 90]]));
     }
   }
   return steps;
@@ -436,9 +452,11 @@ function renderBuilder(root) {
   p.append(h("div", "field-label", "Цель"));
   p.appendChild(chipRow(goalsList.map((g) => [g.id, g.name]), (id) => draft.goal === id, (id) => { draft.goal = id; draft.template = GOAL_BY_ID[id].tpl; draft.days = [...TPL_BY_ID[draft.template].days]; renderPlan(); }));
   p.appendChild(h("div", "hint", GOAL_BY_ID[draft.goal].desc));
+  if (GOAL_BY_ID[draft.goal].spine) p.appendChild(h("div", "hint spine-note", "Нет приседаний со штангой, становой и румынской тяги, жимов стоя и над головой, выпадов с весом. Веса умеренные, без предельных. При грыже, протрузии или после травмы согласуйте программу с врачом; если упражнение даёт боль — пропустите его."));
   p.append(h("div", "field-label", "Программа"));
   // for a teen, only the teen-safe template is offered here too, so switching "Программа" can't bring back a near-max-load split
-  const tplList = draft.audience === "teen" ? TEMPLATES.filter((t) => t.id === "teen_full") : TEMPLATES;
+  const spineGoal = !!GOAL_BY_ID[draft.goal].spine;
+  const tplList = draft.audience === "teen" ? TEMPLATES.filter((t) => t.id === "teen_full") : spineGoal ? TEMPLATES.filter((t) => t.spine) : TEMPLATES;
   p.appendChild(chipRow(tplList.map((t) => [t.id, t.name]), (id) => draft.template === id, (id) => { draft.template = id; draft.days = [...TPL_BY_ID[id].days]; renderPlan(); }));
   const tpl = TPL_BY_ID[draft.template];
   p.appendChild(h("div", "hint", tpl.sessions.map((s) => s.run ? s.title : `${s.title}: ${s.items.map((i) => exInfo(i).name.toLowerCase()).join(", ")}`).join(" · ")));

@@ -8,6 +8,15 @@ const saveSets = () => localStorage.setItem(LS_SETS, JSON.stringify(setsLog));
 
 // kind: w = with weight, bw = body weight (reps), time = seconds. inc = step for "add weight next time", kg.
 const EXERCISES = [
+  // spine-friendly additions (no axial load): chest-supported, seated-machine and floor core work
+  { id: "chestrow", name: "Тяга с упором грудью", re: /тяг[а-я]* (с )?упор[а-я]* (в )?груд[а-я]*|тяг[а-я]* лежа на наклонной/, inc: 2, kind: "w" },
+  { id: "facepull", name: "Тяга к лицу", re: /тяг[а-я]* к лицу|фейс ?пул[а-я]*/, inc: 1, kind: "w" },
+  { id: "machinepress", name: "Жим в тренажёре сидя", re: /жим[а-я]* (в|на) тренажер[а-я]*( сидя)?/, inc: 2.5, kind: "w" },
+  { id: "seatedcalf", name: "Икры сидя", re: /икр[а-я]* сидя|подъем[а-я]* на носки сидя/, inc: 5, kind: "w" },
+  { id: "sideplank", name: "Боковая планка", re: /боков[а-я]* планк[а-я]*/, inc: 0, kind: "time" },
+  { id: "birddog", name: "Птица-собака", re: /птиц[а-я]*[- ]собак[а-я]*|берд ?дог/, inc: 0, kind: "bw" },
+  { id: "deadbug", name: "Мёртвый жук", re: /мертв[а-я]* жук[а-я]*/, inc: 0, kind: "bw" },
+  { id: "curlup", name: "Скручивания Макгилла", re: /макгилл[а-я]*|керл[- ]?ап/, inc: 0, kind: "bw" },
   { id: "legpress", name: "Жим ногами", re: /жим[а-я]* ногами|жим[а-я]* платформ[а-я]*/, inc: 10, kind: "w" },
   { id: "ohp", name: "Жим стоя", re: /жим[а-я]* (стоя|над голов[а-я]*)|армейск[а-я]*( жим[а-я]*)?/, inc: 2.5, kind: "w" },
   { id: "dbpress", name: "Жим гантелей лёжа", re: /жим[а-я]* гантел[а-я]*( лежа)?/, inc: 2, kind: "w" },

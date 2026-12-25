@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "44";
+const APP_VER = "45";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -877,6 +877,10 @@ const MUSCLES = {
 };
 // exercise words (stems) → muscle load: 1 = main muscle, less = helpers
 const EX_RULES = [
+  [/тяг[а-я]* к лицу|фейс ?пул/, { shoulders: 1, traps: 0.6 }],
+  [/птиц[а-я]*[- ]собак|берд ?дог/, { lowerback: 0.6, glutes: 0.5, abs: 0.5, shoulders: 0.3 }],
+  [/мертв[а-я]* жук/, { abs: 1 }],
+  [/боков[а-я]* планк/, { abs: 1, glutes: 0.3 }],
   [/жим[а-я]* (стоя|сидя над|над голов|армейск)|армейск[а-я]* жим|жим[а-я]* гантел[а-я]* (стоя|сидя)/, { shoulders: 1, triceps: 0.5 }],
   [/жим[а-я]* ногами|жим[а-я]* платформ/, { quads: 1, glutes: 0.5 }],
   [/жим[а-я]*/, { chest: 1, triceps: 0.5, shoulders: 0.4 }],

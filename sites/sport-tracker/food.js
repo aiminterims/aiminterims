@@ -95,6 +95,20 @@ function renderFoodCard() {
     add.addEventListener("click", () => openFoodAdd(meal.id));
     mh.appendChild(add);
     box.appendChild(mh);
+    const have = new Set(list.map((e) => e.name));
+    const quick = frequentFoods(meal.id, 12).filter((f) => f.atMeal >= 2 && !have.has(f.name)).slice(0, 4);
+    if (quick.length) {
+      const chips = h("div", "food-quick");
+      quick.forEach((f) => {
+        const b = h("button", "food-chip"); b.type = "button";
+        const n = h("span", "", f.name); if (!isRef(f.name)) n.setAttribute("translate", "no");
+        b.append("+ ", n);
+        b.setAttribute("aria-label", `Добавить сразу: ${f.name}`);
+        b.addEventListener("click", () => quickAdd(f, meal.id));
+        chips.appendChild(b);
+      });
+      box.appendChild(chips);
+    }
     list.forEach((e) => {
       const row = h("div", "food-row");
       const nm = h("span", "food-row-name", e.name);
@@ -182,12 +196,40 @@ function renderFood() {
 
 // ---------- add-food sheet ----------
 let faMeal = "breakfast", faPick = null, faOnline = [];
-function recentFoods() {
-  const seen = new Set(), out = [];
+const isRef = (name) => FOOD_REF.some((f) => f.name === name);
+const entryFood = (e, src) => ({ id: src + ":" + e.name, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g, src });
+// foods eaten again and again over the last 60 days, the ones of this meal first; the usual portion is the latest one
+function frequentFoods(meal, n = 8) {
+  const since = new Date(); since.setDate(since.getDate() - 60);
+  const from = keyOf(since), stat = new Map();
+  Object.keys(foodLog).filter((k) => k >= from).sort().forEach((k) => {
+    const day = new Set();
+    foodLog[k].forEach((e) => {
+      const st = stat.get(e.name) || { days: 0, meal: 0, last: e };
+      if (!day.has(e.name)) { st.days++; day.add(e.name); }
+      if (e.meal === meal) st.meal++;
+      st.last = e; stat.set(e.name, st);
+    });
+  });
+  return [...stat.values()].filter((st) => st.days >= 2)
+    .sort((a, b) => (b.meal * 2 + b.days) - (a.meal * 2 + a.days) || b.last.t - a.last.t)
+    .slice(0, n).map((st) => ({ ...entryFood(st.last, "freq"), times: st.days, atMeal: st.meal }));
+}
+function recentFoods(skip = new Set()) {
+  const seen = new Set(skip), out = [];
   Object.keys(foodLog).sort().reverse().forEach((k) => foodLog[k].slice().reverse().forEach((e) => {
-    if (out.length < 12 && !seen.has(e.name)) { seen.add(e.name); out.push({ id: "rec:" + e.name, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g, src: "recent" }); }
+    if (out.length < 8 && !seen.has(e.name)) { seen.add(e.name); out.push(entryFood(e, "recent")); }
   }));
   return out;
+}
+// one tap: log a food with its usual portion
+function quickAdd(f, meal) {
+  const k = keyOf(new Date()), m = f.g / 100;
+  const per = { kcal: f.kcal, p: f.p, f: f.f, c: f.c };
+  const e = { meal, name: f.name, g: f.g, kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per, t: Date.now() };
+  (foodLog[k] = foodLog[k] || []).push(e);
+  saveFood(); renderFood();
+  showToast(`Добавлено: ${f.name}, ${fmtInt(e.kcal)} ккал`, () => { foodLog[k] = foodDay(k).filter((y) => y !== e); if (!foodLog[k].length) delete foodLog[k]; saveFood(); renderFood(); });
 }
 function openFoodAdd(meal) {
   faMeal = meal || faMeal; faPick = null; faOnline = [];
@@ -207,16 +249,25 @@ function renderFoodAdd() {
   const q = document.getElementById("fa-q").value.trim().toLowerCase();
   list.innerHTML = "";
   const match = (f) => !q || f.name.toLowerCase().includes(q) || (f.src === "ref" && String(tr(f.name)).toLowerCase().includes(q));
-  const groups = [["Недавние", q ? [] : recentFoods()], ["Мои продукты", myFoods.filter(match)], ["Справочник", FOOD_REF.filter(match)], ["Open Food Facts", faOnline]];
+  const freq = frequentFoods(faMeal).filter(match);
+  const groups = [["Частые", freq], ["Недавние", q ? [] : recentFoods(new Set(freq.map((f) => f.name)))], ["Мои продукты", myFoods.filter(match)], ["Справочник", FOOD_REF.filter(match)], ["Open Food Facts", faOnline]];
   groups.forEach(([title, items]) => {
     if (!items.length) return;
     list.appendChild(h("div", "fa-group", title));
     items.forEach((f) => {
+      const usual = f.src === "freq" || f.src === "recent";
+      const row = h("div", "fa-row");
       const b = h("button", "fa-item"); b.type = "button";
-      const n = h("span", "fa-name", f.name); n.setAttribute("translate", f.src === "off" || f.src === "mine" || f.src === "recent" ? "no" : "yes");
-      b.append(n, h("span", "fa-meta", `${fmtInt(f.kcal)} ккал / 100 г`));
+      const n = h("span", "fa-name", f.name); if (!isRef(f.name)) n.setAttribute("translate", "no");
+      b.append(n, h("span", "fa-meta", usual ? `${r0(f.g)} г · ${fmtInt(f.kcal * f.g / 100)} ккал` : `${fmtInt(f.kcal)} ккал / 100 г`));
       b.addEventListener("click", () => { faPick = f; renderFoodAdd(); });
-      list.appendChild(b);
+      row.appendChild(b);
+      if (usual) {
+        const plus = h("button", "fa-quick", "+"); plus.type = "button"; plus.setAttribute("aria-label", `Добавить сразу: ${f.name}`);
+        plus.addEventListener("click", () => { const meal = faMeal; closeFoodAdd(); quickAdd(f, meal); });
+        row.appendChild(plus);
+      }
+      list.appendChild(row);
     });
   });
   if (q) {

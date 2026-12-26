@@ -1568,8 +1568,8 @@ html.lic-locked body { overflow: hidden; }
 .food-mbar u { background: rgba(255, 255, 255, 0.55); }
 
 /* food statistics */
-#food-stats .panel-head { flex-wrap: wrap; gap: 8px; }
-#food-stats .seg { max-width: none; }
+#food-stats .panel-head, #food-stats-dash .panel-head { flex-wrap: wrap; gap: 8px; }
+#food-stats .seg, #food-stats-dash .seg { max-width: none; }
 .fstat-sub { font-size: 12px; color: var(--ink-dim); margin: 2px 0 10px; }
 .fstat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
 .fstat-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: var(--surface-2); border: 1px solid transparent; border-radius: 12px; padding: 8px 7px 7px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-width: 0; }

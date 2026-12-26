@@ -55,7 +55,8 @@ const MACRO_RULES = { lose: { p: 2, f: 0.8, k: 0.85 }, keep: { p: 1.6, f: 1, k: 
 // own numbers (any of kcal, protein, fat, carbs) are kept; the rest is worked out around them
 function autoTargets(own = {}, day = keyOf(new Date())) {
   const p = profileDefaults(), kg = kcalWeight().kg, rule = MACRO_RULES[p.goal];
-  const keep = bmr() * 1.2 + (typeof dayKcal === "function" ? dayKcal(day) : 0);
+  // one steady target for every day: base metabolism × 1.2, adjusted for the goal (workouts are counted in the balance, not here)
+  const keep = bmr() * 1.2;
   const kcal = own.kcal || keep * rule.k;
   const pr = own.p || kg * rule.p;
   let fat = own.f || Math.max(kg * rule.f, (kcal * 0.2) / 9);
@@ -266,16 +267,17 @@ function renderFoodProfile() {
 const STAT_PERIODS = [[1, "День"], [3, "3 дня"], [7, "Неделя"], [30, "Месяц"]];
 const STAT_METRICS = [["kcal", "Калории", "ккал"], ["p", "Белки", "г"], ["f", "Жиры", "г"], ["c", "Углеводы", "г"]];
 let statDays = Number(localStorage.getItem("sport.foodStatDays")) || 7, statMetric = localStorage.getItem("sport.foodStatMetric") || "kcal";
-function renderFoodStats() {
-  const c = document.getElementById("food-stats");
+function renderAllStats() { renderFoodStats("food-stats"); renderFoodStats("food-stats-dash"); }
+function renderFoodStats(id = "food-stats") {
+  const c = document.getElementById(id);
   if (!c) return;
   c.innerHTML = "";
   const head = h("div", "panel-head");
-  head.appendChild(h("span", "panel-title", "Статистика"));
+  head.appendChild(h("span", "panel-title", id === "food-stats-dash" ? "Питание" : "Статистика"));
   const seg = h("div", "seg");
   STAT_PERIODS.forEach(([n, label]) => {
     const b = h("button", n === statDays ? "on" : "", label); b.type = "button";
-    b.addEventListener("click", () => { statDays = n; localStorage.setItem("sport.foodStatDays", n); renderFoodStats(); });
+    b.addEventListener("click", () => { statDays = n; localStorage.setItem("sport.foodStatDays", n); renderAllStats(); });
     seg.appendChild(b);
   });
   head.appendChild(seg);
@@ -296,7 +298,7 @@ function renderFoodStats() {
     const v = h("b", "", `${fmtInt(x)}`); v.setAttribute("translate", "no");
     const bar = h("span", "fstat-bar"); const fi = h("i", ""); fi.style.width = `${Math.min(100, g.pct / 1.3)}%`; const mk = h("u", ""); bar.append(fi, mk);
     b.append(h("span", "fstat-name", name), v, h("span", "fstat-of", key === "kcal" ? `из ${fmtInt(goal)}` : `из ${fmtInt(goal)} ${unit}`), bar, h("span", "fstat-pct", logged.length ? `${g.pct}%` : "—"));
-    b.addEventListener("click", () => { statMetric = key; localStorage.setItem("sport.foodStatMetric", key); renderFoodStats(); });
+    b.addEventListener("click", () => { statMetric = key; localStorage.setItem("sport.foodStatMetric", key); renderAllStats(); });
     tiles.appendChild(b);
   });
   c.appendChild(tiles);
@@ -330,7 +332,7 @@ function renderFoodStats() {
   }
   const ch = h("div", "chart fstat-chart"); ch.setAttribute("translate", "no"); ch.appendChild(svg); c.appendChild(ch);
   const sumP = logged.reduce((a, x) => a + x.t[mKey], 0);
-  c.appendChild(h("div", "fstat-caption", statDays === 1 ? `${mName} по приёмам пищи, ${mUnit}` : `${mName}: всего ${fmtInt(sumP)} ${mUnit} · пунктир — цель дня`));
+  c.appendChild(h("div", "fstat-caption", statDays === 1 ? `${mName} по приёмам пищи, ${mUnit}` : `${mName}: всего ${fmtInt(sumP)} ${mUnit} · пунктир — цель`));
   // where the calories come from: actual shares against the target shares
   const tot = logged.reduce((a, x) => ({ p: a.p + x.t.p, f: a.f + x.t.f, c: a.c + x.t.c }), { p: 0, f: 0, c: 0 });
   const tgt = foodTargets();
@@ -354,7 +356,7 @@ function renderFoodStats() {
 function renderFood() {
   if (!foodsDbState && (typeof curTab === "undefined" || curTab === "food")) loadFoodsDb();
   renderFoodCard();
-  renderFoodStats();
+  renderAllStats();
   renderFoodBalance("food-balance");
   renderFoodBalance("food-balance-dash");
   renderFoodProfile();

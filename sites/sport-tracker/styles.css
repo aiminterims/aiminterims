@@ -1438,3 +1438,4 @@ html.lic-locked body { overflow: hidden; }
 .weeks-seg button { padding: 5px 10px; font-size: 12px; }
 .year-goal { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .year-goal-h { font-size: 13px; font-weight: 600; color: var(--ink-dim); margin-bottom: 8px; }
+.state-sub { margin-top: 14px; }

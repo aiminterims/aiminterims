@@ -118,15 +118,28 @@
     <div class="kcal-summary" id="kcal-summary" hidden></div>
     <div class="fast-summary" id="fast-summary" hidden></div>
   </section>
-  </div>
 
-  <div class="tab" data-tab="dash" hidden>
-  <section class="panel today-card" id="today-card"></section>
-  <section class="panel fast-card" id="fast-card"></section>
-  <section class="panel" id="level-card"></section>
   <section class="panel" id="kpi-card"></section>
-  <section class="panel" id="readiness-card"></section>
-  <section class="panel" id="records-card"></section>
+
+  <section class="panel" id="weeks-panel">
+    <div class="panel-head">
+      <span class="panel-title">По неделям</span>
+      <div class="seg weeks-seg" id="weeks-seg"><button type="button" data-m="n" class="on">Тренировки</button><button type="button" data-m="kcal">Калории</button></div>
+    </div>
+    <div class="chart" id="weeks-chart"></div>
+    <div id="kcal-card" hidden></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <span class="panel-title" id="heat-title">Год</span>
+      <span class="panel-meta" id="heat-meta"></span>
+    </div>
+    <div class="heat-months" id="heat-months"></div>
+    <div class="heatmap" id="heatmap"></div>
+    <div class="year-goal" id="year-card"></div>
+  </section>
+
   <section class="panel" id="muscle-panel">
     <div class="panel-head">
       <span class="panel-title">Мышцы</span>
@@ -153,15 +166,7 @@
     <div id="ex-list-main"></div>
   </section>
 
-  <section class="panel" id="weeks-panel">
-    <div class="panel-head">
-      <span class="panel-title">По неделям</span>
-      <div class="seg weeks-seg" id="weeks-seg"><button type="button" data-m="n" class="on">Тренировки</button><button type="button" data-m="kcal">Калории</button></div>
-    </div>
-    <div class="chart" id="weeks-chart"></div>
-    <div id="kcal-card" hidden></div>
-  </section>
-
+  <section class="panel" id="records-card"></section>
 
   <section class="panel" id="body-panel">
     <div class="panel-head">
@@ -212,17 +217,7 @@
     </div>
   </section>
 
-  <section class="panel">
-    <div class="panel-head">
-      <span class="panel-title" id="heat-title">Год</span>
-      <span class="panel-meta" id="heat-meta"></span>
-    </div>
-    <div class="heat-months" id="heat-months"></div>
-    <div class="heatmap" id="heatmap"></div>
-    <div class="year-goal" id="year-card"></div>
-  </section>
-
-  <section class="panel" id="challenges-card"></section>
+  <section class="panel" id="level-card"></section>
 
   <section class="panel">
     <div class="panel-head">
@@ -231,6 +226,20 @@
     </div>
     <div class="badges" id="badges"></div>
   </section>
+
+  </div>
+
+  <div class="tab" data-tab="dash" hidden>
+  <section class="panel today-card" id="today-card"></section>
+
+  <section class="panel state-card" id="state-card">
+    <div id="state-top"></div>
+    <div id="readiness-card"></div>
+  </section>
+
+  <section class="panel fast-card" id="fast-card"></section>
+
+  <section class="panel" id="challenges-card"></section>
 
   <section class="panel" id="reports-card"></section>
   </div>
@@ -311,8 +320,8 @@
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Разделы">
-  <button type="button" data-tab="cal" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Календарь</span></button>
-  <button type="button" data-tab="dash"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="9" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="15.5" width="7" height="5" rx="2"/></svg><span>Дашборд</span></button>
+  <button type="button" data-tab="cal" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="9" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="15.5" width="7" height="5" rx="2"/></svg><span>Дашборд</span></button>
+  <button type="button" data-tab="dash"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Активности</span></button>
   <button type="button" data-tab="plan"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7.5 15l4-4 3 3 5-6"/></svg><span>План</span></button>
 </nav>
 

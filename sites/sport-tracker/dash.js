@@ -139,8 +139,12 @@ function renderToday() {
   const c = document.getElementById("today-card");
   c.innerHTML = "";
   const t = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" }).format(today);
-  c.append(headRow(t.charAt(0).toUpperCase() + t.slice(1), done[todayKey] ? "✓ тренировка отмечена" : ""));
+  c.append(headRow("Тренировка", done[todayKey] ? `${t} · ✓` : t));
   const r = readiness();
+  // "Состояние" block: readiness ring + morning check-in (the load gauge is drawn below it by renderReadiness)
+  const st = document.getElementById("state-top");
+  st.innerHTML = "";
+  st.append(headRow("Состояние", `${r.score} / 100`));
   const top = hh("div", "today-top");
   const ring = el("svg", { viewBox: "0 0 100 100", class: "ready-ring" });
   const col = r.score >= 80 ? "#3DA874" : r.score >= 60 ? "#5B8DEF" : r.score >= 40 ? "#E0A458" : "#E57A6A";
@@ -151,7 +155,7 @@ function renderToday() {
   const txt = hh("div", "today-txt");
   txt.append(hh("div", "ready-label", r.label), hh("div", "ready-sub", "готовность к тренировке"));
   top.append(ring, txt);
-  c.appendChild(top);
+  st.appendChild(top);
 
   // morning check-in
   const w = wellness[todayKey] || {};
@@ -167,7 +171,7 @@ function renderToday() {
     }
     row.appendChild(dots); chk.appendChild(row);
   });
-  c.appendChild(chk);
+  st.appendChild(chk);
 
   // plan for today
   const ps = typeof plannedSession === "function" ? plannedSession(todayKey) : null;
@@ -246,7 +250,7 @@ function renderReadiness() {
   const c = document.getElementById("readiness-card");
   c.innerHTML = "";
   const r = readiness();
-  c.append(headRow("Нагрузка и восстановление", `${r.score} / 100`));
+  c.append(hh("div", "field-label state-sub", "Нагрузка и восстановление"));
   const a = r.acwr;
   const gauge = hh("div", "acwr");
   [["недогруз", 0.8, "#5B6373"], ["оптимум", 0.5, "#3DA874"], ["осторожно", 0.2, "#E0A458"], ["риск", 0.5, "#E57A6A"]].forEach(([l, f, col]) => { const s = hh("div", "acwr-seg"); s.style.flex = String(f); s.style.background = col; s.title = l; gauge.appendChild(s); });
@@ -429,7 +433,6 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #E5E7EB;
 }
 
 function renderDash() {
-  if (curTab !== "dash") return;
   [renderToday, renderLevel, renderKpi, renderReadiness, renderRecords, renderYear, renderChallenges, renderReports].forEach((f) => { try { f(); } catch (e) { console.error(e); } });
   const bal = muscleBalanceLine();
   if (bal) { const s = document.getElementById("muscle-stale"); if (s && !s.querySelector(".bal")) { s.append(document.createElement("br")); s.append(hh("span", "bal", bal)); } }

@@ -565,7 +565,7 @@ function openCheckpoint() {
   document.getElementById("cp-backdrop").hidden = false;
 }
 document.getElementById("cp-close").addEventListener("click", () => { document.getElementById("cp-backdrop").hidden = true; });
-document.getElementById("cp-twin").addEventListener("click", () => { document.getElementById("cp-backdrop").hidden = true; setTab("dash"); document.getElementById("twin-panel").scrollIntoView({ behavior: "smooth" }); });
+document.getElementById("cp-twin").addEventListener("click", () => { document.getElementById("cp-backdrop").hidden = true; setTab("cal"); document.getElementById("twin-panel").scrollIntoView({ behavior: "smooth" }); });
 
 // day sheet: planned session block
 // planned workout of the day as a checklist of sets: tick what you did, see what is left

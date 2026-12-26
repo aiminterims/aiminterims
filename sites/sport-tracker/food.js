@@ -71,13 +71,45 @@ function foodTargets(day) {
 const GOALS_FOOD = { lose: "Снижение веса", keep: "Поддержание", gain: "Набор массы" };
 
 // ---------- the food tab ----------
+// the day the food tab shows and logs to: today unless the person picks another day or taps a day on a chart
+let foodDayKey = null;
+const foodDay0 = () => { const today = keyOf(new Date()); if (!foodDayKey || foodDayKey > today) foodDayKey = today; return foodDayKey; };
+function dayTitle(k) {
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const d = new Date(k + "T12:00:00"), diff = Math.round((today - d) / 864e5);
+  if (diff === 0) return "Сегодня";
+  if (diff === 1) return "Вчера";
+  if (diff === 2) return "Позавчера";
+  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "long", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) }).format(d);
+}
+function shiftFoodDay(n) { const d = new Date(foodDay0() + "T12:00:00"); d.setDate(d.getDate() + n); foodDayKey = keyOf(d); renderFood(); }
+// from any chart: open that day on the food tab
+function openFoodDay(k) {
+  foodDayKey = k;
+  if (typeof setTab === "function" && curTab !== "food") setTab("food"); else renderFood();
+  requestAnimationFrame(() => document.getElementById("food-card")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+}
 function renderFoodCard() {
   const c = document.getElementById("food-card");
   if (!c) return;
-  const k = keyOf(new Date()), t = foodTotals(k), tg = foodTargets(), burned = burnedOn(k);
+  const k = foodDay0(), t = foodTotals(k), tg = foodTargets(), burned = burnedOn(k), isToday = k === keyOf(new Date());
   c.innerHTML = "";
-  const head = h("div", "panel-head");
-  head.append(h("span", "panel-title", "Сегодня"), h("span", "panel-meta", GOALS_FOOD[tg.goal]));
+  // day switcher: ‹ day › and a calendar to jump to any date
+  const nav = h("div", "food-daynav");
+  const prev = h("button", "food-daynav-btn", "‹"); prev.type = "button"; prev.setAttribute("aria-label", "Предыдущий день");
+  prev.addEventListener("click", () => shiftFoodDay(-1));
+  const mid = h("label", "food-daynav-mid");
+  const tl = h("span", "food-daynav-t", dayTitle(k)); if (!["Сегодня", "Вчера", "Позавчера"].includes(tl.textContent)) tl.setAttribute("translate", "no");
+  const cal = document.createElement("input"); cal.type = "date"; cal.className = "food-daynav-date"; cal.value = k; cal.max = keyOf(new Date());
+  cal.addEventListener("change", () => { if (cal.value) { foodDayKey = cal.value; renderFood(); } });
+  mid.append(tl, h("span", "food-daynav-ic", "▾"), cal);
+  const next = h("button", "food-daynav-btn", "›"); next.type = "button"; next.setAttribute("aria-label", "Следующий день"); next.disabled = isToday;
+  next.addEventListener("click", () => shiftFoodDay(1));
+  nav.append(prev, mid, next);
+  c.appendChild(nav);
+  const head = h("div", "panel-head food-dayhead");
+  head.appendChild(h("span", "panel-meta", GOALS_FOOD[tg.goal]));
+  if (!isToday) { const back = h("button", "food-today-btn", "К сегодня"); back.type = "button"; back.addEventListener("click", () => { foodDayKey = null; renderFood(); }); head.appendChild(back); }
   c.appendChild(head);
   c.appendChild(foodTop(t, tg));
   const bal = r0(t.kcal - burned);
@@ -200,6 +232,8 @@ function renderFoodBalance(id, days = 14) {
       svg.appendChild(t);
     }
     if (i % 3 === days % 3 || i === days - 1) svg.appendChild(el("text", { x: x + w / 2, y: H - 3, "text-anchor": "middle", "font-size": 9, fill: cssVar("--ink-dim") }, String(r.d.getDate())));
+    const hit = el("rect", { x: i * bw, y: 0, width: bw, height: H, fill: "transparent", style: "cursor:pointer", "data-day": r.k });
+    hit.addEventListener("click", () => openFoodDay(r.k)); svg.appendChild(hit);
   });
   const ch = h("div", "chart"); ch.setAttribute("translate", "no"); ch.appendChild(svg); c.appendChild(ch);
   const leg = h("div", "food-legend");
@@ -363,7 +397,8 @@ function renderFoodStats(id = "food-stats") {
     days.forEach((x) => {
       const key = unit === "day" ? x.k : unit === "month" ? x.k.slice(0, 7) : (() => { const m = new Date(x.d); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return keyOf(m); })();
       let b = buckets[buckets.length - 1];
-      if (!b || b.key !== key) { b = { key, d: x.d, sum: 0, n: 0, goal: x.tg[mKey] }; buckets.push(b); }
+      if (!b || b.key !== key) { b = { key, d: x.d, sum: 0, n: 0, goal: x.tg[mKey], from: x.k }; buckets.push(b); }
+      b.to = x.k;
       if (x.has) { b.sum += x.t[mKey]; b.n++; }
     });
     buckets.forEach((b) => { b.v = b.n ? b.sum / b.n : 0; });
@@ -375,6 +410,12 @@ function renderFoodStats(id = "food-stats") {
       if (v) svg.appendChild(el("rect", { x: X, y: Y(v), width: w, height: H - pb - Y(v), rx: Math.min(4, w / 3), fill: over ? OVER : col }));
       svg.appendChild(el("line", { x1: X - 1.5, x2: X + w + 1.5, y1: Y(goal), y2: Y(goal), stroke: over ? "#7A3A0A" : "rgba(255,255,255,0.55)", "stroke-width": 1.4, "stroke-dasharray": "3 2" }));
       if (v && showPct) svg.appendChild(el("text", { x: X + w / 2, y: Math.min(Y(v), Y(goal)) - 4, "text-anchor": "middle", "font-size": buckets.length > 7 ? 8 : 9.5, "font-weight": 700, style: `fill:${over ? OVER : col}` }, `${Math.round((v / goal) * 100)}%`));
+      const hit = el("rect", { x: i * bw, y: 0, width: bw, height: H, fill: "transparent", style: "cursor:pointer", "data-day": b.from });
+      hit.addEventListener("click", () => {
+        if (unit === "day") openFoodDay(b.key);
+        else { statPeriod = "range"; statRange = { from: b.from, to: b.to }; localStorage.setItem("sport.foodStatPeriod", "range"); localStorage.setItem("sport.foodStatRange", JSON.stringify(statRange)); renderAllStats(); }
+      });
+      svg.appendChild(hit);
       if (unit === "month" && buckets.length <= 13 || i % every === (buckets.length - 1) % every) svg.appendChild(el("text", { x: X + w / 2, y: H - 4, "text-anchor": "middle", "font-size": 9, style: "fill:var(--ink-dim)" }, label(b)));
     });
     c.dataset.unit = unit;
@@ -486,7 +527,7 @@ function recentFoods(skip = new Set()) {
 }
 // one tap: log a food with its usual portion
 function quickAdd(f, meal) {
-  const k = keyOf(new Date()), m = f.g / 100;
+  const k = foodDay0(), m = f.g / 100;
   const per = { kcal: f.kcal, p: f.p, f: f.f, c: f.c };
   const e = { meal, name: f.name, g: f.g, kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per, t: Date.now(), ...(f.n ? { n: f.n, pc: f.pc } : {}) };
   (foodLog[k] = foodLog[k] || []).push(e);
@@ -518,7 +559,8 @@ function closeFoodAdd() { stopScan(); document.getElementById("food-backdrop").h
 function renderFoodAdd() {
   const seg = document.getElementById("fa-meals"); seg.innerHTML = "";
   MEALS.forEach((m) => { const b = h("button", "chip" + (m.id === faMeal ? " on" : ""), m.name); b.type = "button"; b.addEventListener("click", () => { faMeal = m.id; renderFoodAdd(); }); seg.appendChild(b); });
-  document.querySelector("#food-backdrop h2").textContent = faPick?.src === "edit" ? "Изменить запись" : "Добавить еду";
+  const dk = foodDay0();
+  document.querySelector("#food-backdrop h2").textContent = (faPick?.src === "edit" ? "Изменить запись" : "Добавить еду") + (dk === keyOf(new Date()) ? "" : " — " + dayTitle(dk));
   const pick = document.getElementById("fa-pick"), list = document.getElementById("fa-list");
   pick.hidden = !faPick;
   list.hidden = !!faPick;
@@ -669,7 +711,7 @@ function renderPick() {
     if (isNew || f.src === "off") {
       if (!myFoods.some((m) => m.name === name)) { myFoods.unshift({ id: "mine:" + Date.now(), name, ...per, g: vals.g, src: "mine", code: f.code, ...(f.unit === "pc" ? { pc: f.pc } : {}) }); saveMyFoods(); }
     }
-    const k = keyOf(new Date()), m = vals.g / 100;
+    const k = foodDay0(), m = vals.g / 100;
     (foodLog[k] = foodLog[k] || []).push({ meal: faMeal, name, g: r0(vals.g), kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per, t: Date.now(), ...(f.unit === "pc" ? { n: f.n, pc: f.pc } : {}) });
     saveFood(); closeFoodAdd(); renderFood();
     showToast(`Добавлено: ${name}, ${fmtInt(per.kcal * m)} ккал`);
@@ -762,7 +804,7 @@ function renderPhotoPick() {
   box.appendChild(h("p", "hint fa-photo-note", "Это оценка по фото: поправьте граммы, если знаете точнее."));
   const save = h("button", "settings-close", "Подтвердить и занести"); save.type = "button";
   save.addEventListener("click", () => {
-    const k = keyOf(new Date()), added = [];
+    const k = foodDay0(), added = [];
     P.items.filter((i) => i.on && i.grams > 0).forEach((it) => {
       const x = scaled(it), per = { kcal: r0(it.kcal / it.g0 * 100), p: r1(it.p / it.g0 * 100), f: r1(it.f / it.g0 * 100), c: r1(it.c / it.g0 * 100) };
       const e = { meal: faMeal, name: it.name, g: r0(it.grams), kcal: r0(x.kcal), p: r1(x.p), f: r1(x.f), c: r1(x.c), per, t: Date.now(), ai: true };

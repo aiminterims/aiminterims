@@ -1600,3 +1600,14 @@ html.lic-locked body { overflow: hidden; }
 .fa-count { display: flex; align-items: center; gap: 6px; }
 .fa-count input { text-align: center; min-width: 0; flex: 1; }
 .fa-step { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+
+/* food day switcher */
+.food-daynav { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.food-daynav-btn { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
+.food-daynav-btn:disabled { opacity: .3; cursor: default; }
+.food-daynav-mid { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.food-daynav-t { font-size: 16px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.food-daynav-ic { font-size: 11px; color: var(--ink-dim); }
+.food-daynav-date { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; color-scheme: dark; }
+.food-dayhead { margin-top: 2px; }
+.food-today-btn { background: none; border: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 0; }

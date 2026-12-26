@@ -264,31 +264,65 @@ function renderFoodProfile() {
 }
 
 // ---------- statistics over a period: calories and each of protein, fat, carbs ----------
-const STAT_PERIODS = [[1, "День"], [3, "3 дня"], [7, "Неделя"], [30, "Месяц"]];
+const STAT_PERIODS = [["1", "День"], ["3", "3 дня"], ["7", "Неделя"], ["30", "Месяц"], ["365", "Год"], ["range", "Период"]];
 const STAT_METRICS = [["kcal", "Калории", "ккал"], ["p", "Белки", "г"], ["f", "Жиры", "г"], ["c", "Углеводы", "г"]];
-let statDays = Number(localStorage.getItem("sport.foodStatDays")) || 7, statMetric = localStorage.getItem("sport.foodStatMetric") || "kcal";
+let statPeriod = localStorage.getItem("sport.foodStatPeriod") || String(Number(localStorage.getItem("sport.foodStatDays")) || 7);
+let statRange = loadJSON("sport.foodStatRange", null);
+let statMetric = localStorage.getItem("sport.foodStatMetric") || "kcal";
 function renderAllStats() { renderFoodStats("food-stats"); renderFoodStats("food-stats-dash"); }
+const dFmt = (d, opt) => new Intl.DateTimeFormat(LOCALE, opt).format(d);
+function statBounds() {
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  if (statPeriod === "range" && statRange?.from && statRange?.to) {
+    let a = new Date(statRange.from + "T12:00:00"), b = new Date(statRange.to + "T12:00:00");
+    if (b > today) b = today;
+    if (a > b) [a, b] = [b, a];
+    const min = new Date(b); min.setFullYear(min.getFullYear() - 3); if (a < min) a = min;
+    return [a, b];
+  }
+  const n = Number(statPeriod) || 7, a = new Date(today); a.setDate(a.getDate() - (n - 1));
+  return [a, today];
+}
 function renderFoodStats(id = "food-stats") {
   const c = document.getElementById(id);
   if (!c) return;
   c.innerHTML = "";
   const head = h("div", "panel-head");
-  head.appendChild(h("span", "panel-title", id === "food-stats-dash" ? "Питание" : "Статистика"));
-  const seg = h("div", "seg");
-  STAT_PERIODS.forEach(([n, label]) => {
-    const b = h("button", n === statDays ? "on" : "", label); b.type = "button";
-    b.addEventListener("click", () => { statDays = n; localStorage.setItem("sport.foodStatDays", n); renderAllStats(); });
-    seg.appendChild(b);
-  });
-  head.appendChild(seg);
+  head.appendChild(h("span", "panel-title", "Питание"));
   c.appendChild(head);
+  const chips = h("div", "chips fstat-periods");
+  STAT_PERIODS.forEach(([v, label]) => {
+    const b = h("button", "chip" + (v === statPeriod ? " on" : ""), label); b.type = "button";
+    b.addEventListener("click", () => {
+      statPeriod = v; localStorage.setItem("sport.foodStatPeriod", v);
+      if (v === "range" && !statRange) { const t = new Date(); const f = new Date(); f.setDate(t.getDate() - 13); statRange = { from: keyOf(f), to: keyOf(t) }; localStorage.setItem("sport.foodStatRange", JSON.stringify(statRange)); }
+      renderAllStats();
+    });
+    chips.appendChild(b);
+  });
+  c.appendChild(chips);
+  if (statPeriod === "range") {
+    const row = h("div", "fstat-range");
+    [["from", "С"], ["to", "По"]].forEach(([key, label]) => {
+      const l = h("label", "", label); const i = document.createElement("input"); i.type = "date"; i.value = statRange[key]; i.max = keyOf(new Date());
+      i.addEventListener("change", () => { if (!i.value) return; statRange = { ...statRange, [key]: i.value }; localStorage.setItem("sport.foodStatRange", JSON.stringify(statRange)); renderAllStats(); });
+      l.appendChild(i); row.appendChild(l);
+    });
+    c.appendChild(row);
+  }
   // the days of the period, oldest first; only days with food count for averages
-  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const [from, to] = statBounds();
   const days = [];
-  for (let i = statDays - 1; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); const k = keyOf(d); days.push({ k, d, t: foodTotals(k), tg: foodTargets(k), has: foodDay(k).length > 0 }); }
+  for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) { const k = keyOf(d); days.push({ k, d: new Date(d), t: foodTotals(k), tg: foodTargets(k), has: foodDay(k).length > 0 }); }
+  const nDays = days.length;
   const logged = days.filter((x) => x.has);
   const avg = (key, src) => logged.length ? logged.reduce((a, x) => a + x[src][key], 0) / logged.length : 0;
-  c.appendChild(h("div", "fstat-sub", statDays === 1 ? "Сегодня" : logged.length ? `Среднее за день · записано ${logged.length} из ${statDays} дней` : `Нет записей за ${statDays} дней`));
+  const span = nDays === 1 ? (keyOf(days[0].d) === keyOf(new Date()) ? "Сегодня" : dFmt(days[0].d, { day: "numeric", month: "long", year: "numeric" }))
+    : `${dFmt(from, { day: "numeric", month: "short", ...(from.getFullYear() !== to.getFullYear() ? { year: "numeric" } : {}) })} – ${dFmt(to, { day: "numeric", month: "short", year: "numeric" })}`;
+  const sub = h("div", "fstat-sub");
+  const sp = h("span", "", span); sp.setAttribute("translate", "no"); sub.appendChild(sp);
+  if (nDays > 1) { sub.append(" · "); sub.appendChild(h("span", "", logged.length ? `среднее за день, записано ${logged.length} из ${nDays} дней` : `нет записей за ${nDays} дней`)); }
+  c.appendChild(sub);
   // four tiles: average eaten, % of target; a tap picks what the chart shows
   const tiles = h("div", "fstat-tiles");
   STAT_METRICS.forEach(([key, name, unit]) => {
@@ -306,7 +340,8 @@ function renderFoodStats(id = "food-stats") {
   const col = mKey === "kcal" ? "#5B8DEF" : MACRO_COL[mKey], OVER = "#E8913A";
   const W = 340, H = 150, pb = 18, pt = 18;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": mName });
-  if (statDays === 1) {
+  delete c.dataset.unit;
+  if (nDays === 1) {
     // one day: how the chosen value splits across meals
     const k = days[0].k, goal = days[0].tg[mKey];
     const vals = MEALS.map((m) => ({ n: m.name, v: foodDay(k).filter((e) => e.meal === m.id).reduce((a, e) => a + (e[mKey] || 0), 0) }));
@@ -319,20 +354,32 @@ function renderFoodStats(id = "food-stats") {
       svg.appendChild(el("text", { x: X + w / 2, y: H - 4, "text-anchor": "middle", "font-size": 10, style: "fill:var(--ink-dim)" }, tr(x.n)));
     });
   } else {
-    // several days: eaten per day against that day's target (dashed), % above each bar
-    const max = Math.max(...days.map((x) => Math.max(x.t[mKey], x.tg[mKey])), 1), bw = W / days.length, Y = (v) => H - pb - (v / max) * (H - pb - pt);
-    const showPct = days.length <= 14, every = days.length > 14 ? 5 : days.length > 7 ? 2 : 1;
-    days.forEach((x, i) => {
-      const X = i * bw + bw * 0.16, w = bw * 0.68, v = x.t[mKey], goal = x.tg[mKey], over = v > goal * 1.1;
+    // several days: one bar per day; longer periods group by week or by month (average of the days with food)
+    const unit = nDays <= 31 ? "day" : nDays <= 120 ? "week" : "month";
+    const buckets = [];
+    days.forEach((x) => {
+      const key = unit === "day" ? x.k : unit === "month" ? x.k.slice(0, 7) : (() => { const m = new Date(x.d); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return keyOf(m); })();
+      let b = buckets[buckets.length - 1];
+      if (!b || b.key !== key) { b = { key, d: x.d, sum: 0, n: 0, goal: x.tg[mKey] }; buckets.push(b); }
+      if (x.has) { b.sum += x.t[mKey]; b.n++; }
+    });
+    buckets.forEach((b) => { b.v = b.n ? b.sum / b.n : 0; });
+    const max = Math.max(...buckets.map((b) => Math.max(b.v, b.goal)), 1), bw = W / buckets.length, Y = (v) => H - pb - (v / max) * (H - pb - pt);
+    const showPct = buckets.length <= 12, every = Math.max(1, Math.ceil(buckets.length / 8));
+    const label = (b) => unit === "month" ? dFmt(b.d, { month: buckets.length > 8 ? "narrow" : "short" }) : unit === "week" ? `${b.d.getDate()}.${String(b.d.getMonth() + 1).padStart(2, "0")}` : buckets.length <= 7 ? dFmt(b.d, { weekday: "short" }) : String(b.d.getDate());
+    buckets.forEach((b, i) => {
+      const X = i * bw + bw * 0.16, w = bw * 0.68, v = b.v, goal = b.goal, over = v > goal * 1.1;
       if (v) svg.appendChild(el("rect", { x: X, y: Y(v), width: w, height: H - pb - Y(v), rx: Math.min(4, w / 3), fill: over ? OVER : col }));
       svg.appendChild(el("line", { x1: X - 1.5, x2: X + w + 1.5, y1: Y(goal), y2: Y(goal), stroke: over ? "#7A3A0A" : "rgba(255,255,255,0.55)", "stroke-width": 1.4, "stroke-dasharray": "3 2" }));
-      if (v && showPct) svg.appendChild(el("text", { x: X + w / 2, y: Math.min(Y(v), Y(goal)) - 4, "text-anchor": "middle", "font-size": days.length > 7 ? 8 : 9.5, "font-weight": 700, style: `fill:${over ? OVER : col}` }, `${Math.round((v / goal) * 100)}%`));
-      if (i % every === (days.length - 1) % every) svg.appendChild(el("text", { x: X + w / 2, y: H - 4, "text-anchor": "middle", "font-size": 9, style: "fill:var(--ink-dim)" }, days.length <= 7 ? new Intl.DateTimeFormat(LOCALE, { weekday: "short" }).format(x.d) : String(x.d.getDate())));
+      if (v && showPct) svg.appendChild(el("text", { x: X + w / 2, y: Math.min(Y(v), Y(goal)) - 4, "text-anchor": "middle", "font-size": buckets.length > 7 ? 8 : 9.5, "font-weight": 700, style: `fill:${over ? OVER : col}` }, `${Math.round((v / goal) * 100)}%`));
+      if (unit === "month" && buckets.length <= 13 || i % every === (buckets.length - 1) % every) svg.appendChild(el("text", { x: X + w / 2, y: H - 4, "text-anchor": "middle", "font-size": 9, style: "fill:var(--ink-dim)" }, label(b)));
     });
+    c.dataset.unit = unit;
   }
   const ch = h("div", "chart fstat-chart"); ch.setAttribute("translate", "no"); ch.appendChild(svg); c.appendChild(ch);
   const sumP = logged.reduce((a, x) => a + x.t[mKey], 0);
-  c.appendChild(h("div", "fstat-caption", statDays === 1 ? `${mName} по приёмам пищи, ${mUnit}` : `${mName}: всего ${fmtInt(sumP)} ${mUnit} · пунктир — цель`));
+  const per = c.dataset.unit === "week" ? "столбик — среднее за день недели" : c.dataset.unit === "month" ? "столбик — среднее за день месяца" : "";
+  c.appendChild(h("div", "fstat-caption", nDays === 1 ? `${mName} по приёмам пищи, ${mUnit}` : `${mName}: всего ${fmtInt(sumP)} ${mUnit}${per ? " · " + per : ""} · пунктир — цель`));
   // where the calories come from: actual shares against the target shares
   const tot = logged.reduce((a, x) => ({ p: a.p + x.t.p, f: a.f + x.t.f, c: a.c + x.t.c }), { p: 0, f: 0, c: 0 });
   const tgt = foodTargets();

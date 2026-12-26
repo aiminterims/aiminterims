@@ -1489,3 +1489,7 @@ html.lic-locked body { overflow: hidden; }
 .fa-quick { flex: none; width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--accent); color: #0E1420; font-size: 20px; font-weight: 600; line-height: 1; cursor: pointer; }
 .food-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 6px; }
 .food-chip { max-width: 100%; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); border-radius: 16px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.fa-cats .chip { font-size: 12.5px; padding: 6px 10px; }
+.fa-none { margin: 8px 0; }
+.fa-code-row[hidden] { display: none; }

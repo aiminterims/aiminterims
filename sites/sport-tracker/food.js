@@ -14,7 +14,7 @@ const MEALS = [
   { id: "breakfast", name: "Завтрак" }, { id: "lunch", name: "Обед" }, { id: "dinner", name: "Ужин" }, { id: "snack", name: "Перекус" },
 ];
 // per 100 g: kcal, protein, fat, carbs; g = a usual portion. Approximate reference values.
-const FOOD_REF = [
+let FOOD_REF = [
   ["Гречка варёная", 110, 4.2, 1.1, 21.3, 200], ["Рис варёный", 116, 2.2, 0.5, 24.9, 200], ["Овсяные хлопья", 352, 12.3, 6.1, 59.5, 60],
   ["Макароны варёные", 112, 3.5, 0.4, 23.2, 200], ["Картофель варёный", 82, 2, 0.4, 16.7, 200], ["Хлеб пшеничный", 245, 8.1, 3, 48, 30],
   ["Хлеб ржаной", 210, 6.6, 1.2, 40, 30], ["Куриная грудка варёная", 137, 29.8, 1.8, 0.5, 150], ["Индейка, филе", 114, 24, 1.5, 0, 150],
@@ -101,8 +101,7 @@ function renderFoodCard() {
       const chips = h("div", "food-quick");
       quick.forEach((f) => {
         const b = h("button", "food-chip"); b.type = "button";
-        const n = h("span", "", f.name); if (!isRef(f.name)) n.setAttribute("translate", "no");
-        b.append("+ ", n);
+        b.append("+ ", nameSpan("", f.name));
         b.setAttribute("aria-label", `Добавить сразу: ${f.name}`);
         b.addEventListener("click", () => quickAdd(f, meal.id));
         chips.appendChild(b);
@@ -111,7 +110,7 @@ function renderFoodCard() {
     }
     list.forEach((e) => {
       const row = h("div", "food-row");
-      const nm = h("span", "food-row-name", e.name);
+      const nm = nameSpan("food-row-name", e.name);
       const meta = h("span", "food-row-meta", `${r0(e.g)} г · ${fmtInt(e.kcal)} ккал`);
       const x = h("button", "food-row-x", "✕"); x.type = "button"; x.setAttribute("aria-label", `Удалить: ${e.name}`);
       x.addEventListener("click", () => {
@@ -188,6 +187,7 @@ function renderFoodProfile() {
 }
 
 function renderFood() {
+  if (!foodsDbState && (typeof curTab === "undefined" || curTab === "food")) loadFoodsDb();
   renderFoodCard();
   renderFoodBalance("food-balance");
   renderFoodBalance("food-balance-dash");
@@ -196,7 +196,28 @@ function renderFood() {
 
 // ---------- add-food sheet ----------
 let faMeal = "breakfast", faPick = null, faOnline = [];
-const isRef = (name) => FOOD_REF.some((f) => f.name === name);
+// the full reference (1000 foods, foods-db.js) loads on first use; until then the short list above serves
+let FOOD_CATS = [], REF_BY_NAME = new Map(FOOD_REF.map((f) => [f.name, f])), foodsDbState = 0;
+function loadFoodsDb() {
+  if (foodsDbState) return;
+  foodsDbState = 1;
+  const sc = document.createElement("script"); sc.src = "./foods-db.js";
+  sc.onload = () => {
+    FOOD_CATS = FOODS_DB.cats;
+    FOOD_REF = FOODS_DB.rows.map(([name, en, it, kcal, p, f, c, g, cat]) => ({ id: "ref:" + name, name, en, it, kcal, p, f, c, g, cat, src: "ref" }));
+    REF_BY_NAME = new Map(FOOD_REF.map((f) => [f.name, f]));
+    foodsDbState = 2; renderFood();
+    if (!document.getElementById("food-backdrop").hidden) renderFoodAdd();
+  };
+  sc.onerror = () => { foodsDbState = 0; };
+  document.head.appendChild(sc);
+}
+const isRef = (name) => REF_BY_NAME.has(name);
+// a reference food's name in the app's language; other names as they were written
+function localName(name) { const r = REF_BY_NAME.get(name); return r && LANG !== "ru" && r[LANG] ? r[LANG] : name; }
+function nameSpan(cls, name) { const n = h("span", cls, localName(name)); if (REF_BY_NAME.get(name)?.[LANG] || !isRef(name)) n.setAttribute("translate", "no"); return n; }
+const normQ = (x) => String(x).toLowerCase().replace(/ё/g, "е");
+let faCat = null;
 const entryFood = (e, src) => ({ id: src + ":" + e.name, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g, src });
 // foods eaten again and again over the last 60 days, the ones of this meal first; the usual portion is the latest one
 function frequentFoods(meal, n = 8) {
@@ -232,7 +253,7 @@ function quickAdd(f, meal) {
   showToast(`Добавлено: ${f.name}, ${fmtInt(e.kcal)} ккал`, () => { foodLog[k] = foodDay(k).filter((y) => y !== e); if (!foodLog[k].length) delete foodLog[k]; saveFood(); renderFood(); });
 }
 function openFoodAdd(meal) {
-  faMeal = meal || faMeal; faPick = null; faOnline = [];
+  faMeal = meal || faMeal; faPick = null; faOnline = []; faCat = null; loadFoodsDb();
   document.getElementById("fa-q").value = "";
   document.getElementById("food-backdrop").hidden = false;
   renderFoodAdd();
@@ -246,33 +267,58 @@ function renderFoodAdd() {
   list.hidden = !!faPick;
   document.getElementById("fa-search").hidden = !!faPick;
   if (faPick) { renderPick(); return; }
-  const q = document.getElementById("fa-q").value.trim().toLowerCase();
+  const q = normQ(document.getElementById("fa-q").value.trim());
   list.innerHTML = "";
-  const match = (f) => !q || f.name.toLowerCase().includes(q) || (f.src === "ref" && String(tr(f.name)).toLowerCase().includes(q));
+  const words = q.split(/\s+/).filter(Boolean);
+  const hay = (f) => normQ([f.name, f.en, f.it].filter(Boolean).join(" "));
+  const match = (f) => !words.length || words.every((w) => hay(f).includes(w));
+  // best first: the name starts with the query, then a word of it does, then the rest
+  const rank = (f) => { const n = normQ(localName(f.name)); return n.startsWith(q) ? 0 : (" " + n).includes(" " + words[0]) ? 1 : 2; };
   const freq = frequentFoods(faMeal).filter(match);
-  const groups = [["Частые", freq], ["Недавние", q ? [] : recentFoods(new Set(freq.map((f) => f.name)))], ["Мои продукты", myFoods.filter(match)], ["Справочник", FOOD_REF.filter(match)], ["Open Food Facts", faOnline]];
-  groups.forEach(([title, items]) => {
+  const refHits = words.length ? FOOD_REF.filter(match).sort((a, b) => rank(a) - rank(b)).slice(0, 60) : faCat != null ? FOOD_REF.filter((f) => f.cat === faCat) : [];
+  const groups = [["Частые", freq], ["Недавние", q ? [] : recentFoods(new Set(freq.map((f) => f.name)))], ["Мои продукты", myFoods.filter(match)], [faCat != null && !q ? null : "Справочник", refHits], ["Open Food Facts", faOnline]];
+  const row = (f) => {
+    const usual = f.src === "freq" || f.src === "recent";
+    const r = h("div", "fa-row");
+    const b = h("button", "fa-item"); b.type = "button";
+    b.append(nameSpan("fa-name", f.name), h("span", "fa-meta", usual ? `${r0(f.g)} г · ${fmtInt(f.kcal * f.g / 100)} ккал` : `${fmtInt(f.kcal)} ккал / 100 г`));
+    b.addEventListener("click", () => { faPick = f; renderFoodAdd(); });
+    r.appendChild(b);
+    if (usual) {
+      const plus = h("button", "fa-quick", "+"); plus.type = "button"; plus.setAttribute("aria-label", `Добавить сразу: ${localName(f.name)}`);
+      plus.addEventListener("click", () => { const meal = faMeal; closeFoodAdd(); quickAdd(f, meal); });
+      r.appendChild(plus);
+    }
+    return r;
+  };
+  groups.forEach(([title, items], gi) => {
+    if (gi === 3 && !q && FOOD_CATS.length) {
+      // the reference by category when nothing is typed
+      list.appendChild(h("div", "fa-group", "Справочник"));
+      const chips = h("div", "fa-cats");
+      FOOD_CATS.forEach((cat, i) => {
+        const b = h("button", "chip" + (faCat === i ? " on" : ""), LANG === "ru" ? cat[0] : LANG === "en" ? cat[1] : cat[2]); b.type = "button"; b.setAttribute("translate", "no");
+        b.addEventListener("click", () => {
+          faCat = faCat === i ? null : i; renderFoodAdd();
+          if (faCat != null) document.querySelector("#fa-list .fa-cats")?.nextElementSibling?.scrollIntoView({ block: "start", behavior: "smooth" });
+        });
+        chips.appendChild(b);
+      });
+      list.appendChild(chips);
+      items.forEach((f) => list.appendChild(row(f)));
+      return;
+    }
     if (!items.length) return;
-    list.appendChild(h("div", "fa-group", title));
-    items.forEach((f) => {
-      const usual = f.src === "freq" || f.src === "recent";
-      const row = h("div", "fa-row");
-      const b = h("button", "fa-item"); b.type = "button";
-      const n = h("span", "fa-name", f.name); if (!isRef(f.name)) n.setAttribute("translate", "no");
-      b.append(n, h("span", "fa-meta", usual ? `${r0(f.g)} г · ${fmtInt(f.kcal * f.g / 100)} ккал` : `${fmtInt(f.kcal)} ккал / 100 г`));
-      b.addEventListener("click", () => { faPick = f; renderFoodAdd(); });
-      row.appendChild(b);
-      if (usual) {
-        const plus = h("button", "fa-quick", "+"); plus.type = "button"; plus.setAttribute("aria-label", `Добавить сразу: ${f.name}`);
-        plus.addEventListener("click", () => { const meal = faMeal; closeFoodAdd(); quickAdd(f, meal); });
-        row.appendChild(plus);
-      }
-      list.appendChild(row);
-    });
+    if (title) list.appendChild(h("div", "fa-group", title));
+    items.forEach((f) => list.appendChild(row(f)));
   });
+  if (words.length && !freq.length && !refHits.length && !myFoods.some(match)) {
+    const st = document.getElementById("fa-status");
+    if (st.hidden) list.appendChild(h("p", "hint fa-none", "В справочнике такого нет. Поищите в Open Food Facts или добавьте свой продукт"));
+  }
   if (q) {
     const on = h("button", "ghost-btn fa-online", "Найти в Open Food Facts"); on.type = "button";
-    on.addEventListener("click", () => searchOFF(q));
+    on.addEventListener("click", () => searchOFF(document.getElementById("fa-q").value.trim()));
     list.appendChild(on);
   }
   const own = h("button", "ghost-btn fa-own", "Свой продукт"); own.type = "button";
@@ -283,8 +329,8 @@ function renderPick() {
   const f = faPick, box = document.getElementById("fa-pick");
   box.innerHTML = "";
   const isNew = f.src === "new";
-  const title = h("div", "fa-pick-title", isNew ? "Свой продукт" : f.name);
-  if (!isNew && (f.src === "off" || f.src === "mine" || f.src === "recent")) title.setAttribute("translate", "no");
+  const title = h("div", "fa-pick-title");
+  title.appendChild(isNew ? h("span", "", "Свой продукт") : nameSpan("", f.name));
   box.appendChild(title);
   const vals = { name: f.name, kcal: f.kcal, p: f.p, f: f.f, c: f.c, g: f.g || 100 };
   const grid = h("div", "form-grid");

@@ -115,7 +115,10 @@ function renderFoodCard() {
         saveFood(); renderFood();
         showToast("Удалено", () => { (foodLog[k] = foodLog[k] || []).push(e); saveFood(); renderFood(); });
       });
-      row.append(nm, meta, x);
+      const tap = h("button", "food-row-tap"); tap.type = "button"; tap.setAttribute("aria-label", `Изменить: ${localName(e.name)}`);
+      tap.append(nm, meta);
+      tap.addEventListener("click", () => openFoodEdit(e, k));
+      row.append(tap, x);
       box.appendChild(row);
     });
     c.appendChild(box);
@@ -330,10 +333,19 @@ function fitFoodSheet() {
 }
 window.visualViewport?.addEventListener("resize", fitFoodSheet);
 window.visualViewport?.addEventListener("scroll", () => { if (!document.getElementById("food-backdrop").hidden) window.scrollTo(0, window.scrollY); });
+// tap a logged food: change its grams, meal or composition in place
+function openFoodEdit(e, k) {
+  faMeal = e.meal; faOnline = []; faCat = null;
+  faPick = { src: "edit", entry: e, day: k, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g };
+  document.getElementById("fa-q").value = "";
+  document.getElementById("food-backdrop").hidden = false;
+  fitFoodSheet(); renderFoodAdd();
+}
 function closeFoodAdd() { stopScan(); document.getElementById("food-backdrop").hidden = true; }
 function renderFoodAdd() {
   const seg = document.getElementById("fa-meals"); seg.innerHTML = "";
   MEALS.forEach((m) => { const b = h("button", "chip" + (m.id === faMeal ? " on" : ""), m.name); b.type = "button"; b.addEventListener("click", () => { faMeal = m.id; renderFoodAdd(); }); seg.appendChild(b); });
+  document.querySelector("#food-backdrop h2").textContent = faPick?.src === "edit" ? "Изменить запись" : "Добавить еду";
   const pick = document.getElementById("fa-pick"), list = document.getElementById("fa-list");
   pick.hidden = !faPick;
   list.hidden = !!faPick;
@@ -398,9 +410,10 @@ function renderFoodAdd() {
   list.appendChild(own);
 }
 function renderPick() {
+  if (faPick.src === "photo") { renderPhotoPick(); return; }
   const f = faPick, box = document.getElementById("fa-pick");
   box.innerHTML = "";
-  const isNew = f.src === "new";
+  const isNew = f.src === "new", isEdit = f.src === "edit";
   const title = h("div", "fa-pick-title");
   title.appendChild(isNew ? h("span", "", "Свой продукт") : nameSpan("", f.name));
   box.appendChild(title);
@@ -409,18 +422,39 @@ function renderPick() {
   const inp = (key, label, type = "number") => {
     const l = h("label", "", label); const i = document.createElement("input"); i.type = type; if (type === "number") { i.inputMode = "decimal"; i.step = "0.1"; i.min = "0"; }
     i.value = vals[key] ?? ""; i.id = "fa-" + key;
-    i.addEventListener("input", () => { vals[key] = type === "number" ? Number(i.value.replace(",", ".")) : i.value; upd(); });
+    i.addEventListener("input", () => { vals[key] = type === "number" ? Number(i.value.replace(",", ".")) : i.value; f[key] = vals[key]; upd(); });
     l.appendChild(i); grid.appendChild(l); return i;
   };
   if (isNew) { const l = inp("name", "Название", "text"); l.parentElement.classList.add("wide"); inp("kcal", "Ккал на 100 г"); inp("p", "Белки, г"); inp("f", "Жиры, г"); inp("c", "Углеводы, г"); }
   inp("g", "Сколько, г");
   box.appendChild(grid);
+  if (isEdit) {
+    // composition stays as it was unless the person opens it (useful after a photo estimate)
+    const more = document.createElement("details"); more.className = "fa-more";
+    const sm = document.createElement("summary"); sm.textContent = "Состав на 100 г"; more.appendChild(sm);
+    const g2 = h("div", "form-grid");
+    [["kcal", "Ккал на 100 г"], ["p", "Белки, г"], ["f", "Жиры, г"], ["c", "Углеводы, г"]].forEach(([key, label]) => {
+      const l = h("label", "", label); const i = document.createElement("input"); i.type = "number"; i.inputMode = "decimal"; i.step = "0.1"; i.min = "0"; i.value = vals[key] ?? "";
+      i.addEventListener("input", () => { vals[key] = Number(i.value.replace(",", ".")); f[key] = vals[key]; upd(); });
+      l.appendChild(i); g2.appendChild(l);
+    });
+    more.appendChild(g2); box.appendChild(more);
+  }
   const sum = h("div", "fa-sum"); box.appendChild(sum);
   const upd = () => { const k = (vals.g || 0) / 100; sum.textContent = `${fmtInt((vals.kcal || 0) * k)} ккал · Б ${r1((vals.p || 0) * k)} · Ж ${r1((vals.f || 0) * k)} · У ${r1((vals.c || 0) * k)}`; };
   upd();
   const err = h("p", "form-error", ""); err.hidden = true; box.appendChild(err);
-  const save = h("button", "settings-close", "Добавить"); save.type = "button";
+  const save = h("button", "settings-close", isEdit ? "Сохранить" : "Добавить"); save.type = "button";
   save.addEventListener("click", () => {
+    if (isEdit) {
+      if (!(vals.g > 0)) { err.textContent = "Укажите вес порции"; err.hidden = false; return; }
+      const e = f.entry, per = { kcal: Number(vals.kcal) || 0, p: Number(vals.p) || 0, f: Number(vals.f) || 0, c: Number(vals.c) || 0 }, m = vals.g / 100;
+      const before = { ...e };
+      Object.assign(e, { meal: faMeal, g: vals.g, kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per });
+      saveFood(); closeFoodAdd(); renderFood();
+      showToast(`Сохранено: ${localName(e.name)}, ${fmtInt(e.kcal)} ккал`, () => { Object.assign(e, before); saveFood(); renderFood(); });
+      return;
+    }
     if (isNew && (!String(vals.name || "").trim() || !(vals.kcal >= 0) || vals.kcal === "")) { err.textContent = "Укажите название и калорийность"; err.hidden = false; return; }
     if (!(vals.g > 0)) { err.textContent = "Укажите вес порции"; err.hidden = false; return; }
     const per = { kcal: Number(vals.kcal) || 0, p: Number(vals.p) || 0, f: Number(vals.f) || 0, c: Number(vals.c) || 0 };
@@ -434,9 +468,109 @@ function renderPick() {
     showToast(`Добавлено: ${name}, ${fmtInt(per.kcal * m)} ккал`);
   });
   box.appendChild(save);
-  const back = h("button", "ghost-btn", "Назад к списку"); back.type = "button";
+  const back = h("button", "ghost-btn", isEdit ? "Отмена" : "Назад к списку"); back.type = "button";
+  back.addEventListener("click", () => { if (isEdit) closeFoodAdd(); else { faPick = null; renderFoodAdd(); } });
+  box.appendChild(back);
+}
+
+// ---------- photo recognition (AI on the server; the person confirms before anything is logged) ----------
+const PHOTO_API = "https://yzhwtuorejhjfspizkvp.supabase.co/functions/v1/sa-food-photo";
+let photoBusy = false;
+function shrinkPhoto(file, max = 1280) {
+  return new Promise((ok, fail) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      ok(cv.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("image")); };
+    img.src = url;
+  });
+}
+async function recognizePhoto(file) {
+  if (photoBusy || !file) return;
+  const st = document.getElementById("fa-status"), btn = document.getElementById("fa-photo");
+  photoBusy = true; btn.disabled = true; btn.classList.add("busy");
+  st.textContent = "Распознаю еду на фото…"; st.hidden = false;
+  try {
+    const dataUrl = await shrinkPhoto(file);
+    const r = await fetch(PHOTO_API, { method: "POST", headers: { "Content-Type": "application/json", apikey: LIC_KEY },
+      body: JSON.stringify({ device: lic.device, image: dataUrl.split(",")[1], mime: "image/jpeg", lang: LANG }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      st.textContent = j.error === "not_configured" ? "Распознавание по фото пока не подключено"
+        : j.error === "limit" ? `На сегодня лимит ${j.limit} фото исчерпан` : "Не удалось распознать фото, попробуйте ещё раз";
+      return;
+    }
+    if (!j.items?.length) { st.textContent = j.note || "На фото не видно еды"; return; }
+    st.hidden = true;
+    faPick = { src: "photo", thumb: dataUrl, note: j.note, items: j.items.map((it) => ({ ...it, on: true, g0: it.grams })) };
+    renderFoodAdd();
+  } catch (e) {
+    st.textContent = "Нет связи с сервером, проверьте интернет";
+  } finally {
+    photoBusy = false; btn.disabled = false; btn.classList.remove("busy");
+    document.getElementById("fa-photo-file").value = "";
+  }
+}
+function renderPhotoPick() {
+  const box = document.getElementById("fa-pick"), P = faPick;
+  box.innerHTML = "";
+  box.appendChild(h("div", "fa-pick-title", "Проверьте, что на фото"));
+  const top = h("div", "fa-photo-top");
+  const im = document.createElement("img"); im.src = P.thumb; im.alt = ""; im.className = "fa-photo-thumb";
+  const sumBox = h("div", "fa-photo-sum");
+  top.append(im, sumBox);
+  box.appendChild(top);
+  const scaled = (it) => { const k = it.grams / (it.g0 || 1); return { kcal: it.kcal * k, p: it.p * k, f: it.f * k, c: it.c * k }; };
+  const upd = () => {
+    const t = P.items.filter((i) => i.on).map(scaled).reduce((a, x) => ({ kcal: a.kcal + x.kcal, p: a.p + x.p, f: a.f + x.f, c: a.c + x.c }), { kcal: 0, p: 0, f: 0, c: 0 });
+    sumBox.innerHTML = "";
+    const b = h("b", "", `${fmtInt(t.kcal)} ккал`); sumBox.appendChild(b);
+    sumBox.appendChild(h("span", "", `Б ${r1(t.p)} · Ж ${r1(t.f)} · У ${r1(t.c)}`));
+    save.disabled = !P.items.some((i) => i.on);
+  };
+  const list = h("div", "fa-photo-list");
+  P.items.forEach((it) => {
+    const row = h("div", "fa-photo-row" + (it.on ? "" : " off"));
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = it.on; cb.setAttribute("aria-label", it.name);
+    const nm = h("div", "fa-photo-name");
+    const n = h("span", "", it.name); n.setAttribute("translate", "no");
+    const meta = h("span", "fa-photo-meta");
+    nm.append(n, meta);
+    const g = document.createElement("input"); g.type = "number"; g.inputMode = "numeric"; g.min = "0"; g.value = r0(it.grams); g.className = "fa-photo-g";
+    const gl = h("label", "fa-photo-gl"); gl.append(g, h("span", "", "г"));
+    const line = () => { const x = scaled(it); meta.textContent = `${fmtInt(x.kcal)} ккал · Б ${r1(x.p)} · Ж ${r1(x.f)} · У ${r1(x.c)}`; };
+    cb.addEventListener("change", () => { it.on = cb.checked; row.classList.toggle("off", !it.on); upd(); });
+    g.addEventListener("input", () => { it.grams = Math.max(0, Number(g.value.replace(",", ".")) || 0); line(); upd(); });
+    line();
+    row.append(cb, nm, gl);
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+  if (P.note) { const nt = h("p", "hint fa-photo-note", P.note); nt.setAttribute("translate", "no"); box.appendChild(nt); }
+  box.appendChild(h("p", "hint fa-photo-note", "Это оценка по фото: поправьте граммы, если знаете точнее."));
+  const save = h("button", "settings-close", "Подтвердить и занести"); save.type = "button";
+  save.addEventListener("click", () => {
+    const k = keyOf(new Date()), added = [];
+    P.items.filter((i) => i.on && i.grams > 0).forEach((it) => {
+      const x = scaled(it), per = { kcal: r0(it.kcal / it.g0 * 100), p: r1(it.p / it.g0 * 100), f: r1(it.f / it.g0 * 100), c: r1(it.c / it.g0 * 100) };
+      const e = { meal: faMeal, name: it.name, g: r0(it.grams), kcal: r0(x.kcal), p: r1(x.p), f: r1(x.f), c: r1(x.c), per, t: Date.now(), ai: true };
+      (foodLog[k] = foodLog[k] || []).push(e); added.push(e);
+    });
+    saveFood(); closeFoodAdd(); renderFood();
+    showToast(`Добавлено: ${added.length} · ${fmtInt(added.reduce((a, e) => a + e.kcal, 0))} ккал`, () => {
+      foodLog[k] = foodDay(k).filter((y) => !added.includes(y)); if (!foodLog[k].length) delete foodLog[k]; saveFood(); renderFood();
+    });
+  });
+  box.appendChild(save);
+  const back = h("button", "ghost-btn", "Отмена"); back.type = "button";
   back.addEventListener("click", () => { faPick = null; renderFoodAdd(); });
   box.appendChild(back);
+  upd();
 }
 
 // ---------- Open Food Facts ----------
@@ -514,6 +648,8 @@ document.body.insertAdjacentHTML("beforeend", `
         <input type="search" id="fa-q" placeholder="Продукт, например «творог»" autocomplete="off" />
         <button type="button" class="icon-btn fa-scan" id="fa-scan" aria-label="Сканировать штрихкод"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7V5h3M17 5h3v2M20 17v2h-3M7 19H4v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></button>
       </div>
+      <button type="button" class="fa-photo-btn" id="fa-photo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Распознать еду по фото</span></button>
+      <input type="file" id="fa-photo-file" accept="image/*" capture="environment" hidden />
       <div class="fa-code-row" id="fa-code-row" hidden><input type="text" inputmode="numeric" id="fa-code" placeholder="Цифры штрихкода" /><button type="button" class="ghost-btn" id="fa-code-go">Найти</button></div>
       <video id="fa-video" class="fa-video" playsinline muted hidden></video>
       <button type="button" class="ghost-btn" id="fa-scan-stop" hidden>Остановить сканер</button>
@@ -527,6 +663,8 @@ document.getElementById("fa-close").addEventListener("click", closeFoodAdd);
 document.getElementById("food-backdrop").addEventListener("click", (e) => { if (e.target.id === "food-backdrop") closeFoodAdd(); });
 document.getElementById("fa-q").addEventListener("input", () => { faOnline = []; document.getElementById("fa-status").hidden = true; renderFoodAdd(); });
 document.getElementById("fa-scan").addEventListener("click", startScan);
+document.getElementById("fa-photo").addEventListener("click", () => document.getElementById("fa-photo-file").click());
+document.getElementById("fa-photo-file").addEventListener("change", (e) => recognizePhoto(e.target.files[0]));
 document.getElementById("fa-scan-stop").addEventListener("click", stopScan);
 document.getElementById("fa-code-go").addEventListener("click", () => lookupBarcode(document.getElementById("fa-code").value));
 document.getElementById("food-add-main")?.addEventListener("click", () => openFoodAdd());

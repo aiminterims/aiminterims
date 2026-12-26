@@ -437,6 +437,7 @@ function setFingers(ex) { if (human) human.fingers.forEach((f) => f.b.quaternion
 // ---------- scene ----------
 let freezeK = null, freezeYaw = null, blob = null;
 let renderer, scene, camera, body, eqGroup, holder, raf = null, cur = null, t0 = 0, speed = 1, dragging = false, yaw = -0.65, lastX = 0, autoSpin = true;
+let curContainer = null; // whichever container last received the canvas (the launch splash, or the in-app 3D stage)
 function setupScene(container) {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -619,10 +620,13 @@ function fitFor(ex, eq) {
   return { cy: c.y, r: halfH, dist: Math.max(2.2, dist) };
 }
 export function freeze(k, yaw) { freezeK = k; freezeYaw = yaw; }
+// opts.container lets a caller other than the in-app 3D stage (the launch splash) host the same
+// renderer; opts.silent skips the title/cues/muscle text, which that caller doesn't have on screen.
 export function open3D(exId, opts = {}) {
   const key = EX[exId] ? exId : ALIAS[exId];
   const ex = EX[key];
-  const box = document.getElementById("ex3d-stage");
+  const box = opts.container || document.getElementById("ex3d-stage");
+  curContainer = box;
   if (!renderer) setupScene(box);
   else if (!box.contains(renderer.domElement)) box.appendChild(renderer.domElement);
   if (body) holder.remove(body.root);
@@ -630,20 +634,24 @@ export function open3D(exId, opts = {}) {
   body = buildBody(); holder.add(body.root);
   if (human) adoptHuman();
   else loadHuman().then((h) => { human = h; if (h && body) adoptHuman(); });
-  const ttl = document.getElementById("ex3d-title"), cues = document.getElementById("ex3d-cues"), mus = document.getElementById("ex3d-muscles");
-  cues.innerHTML = "";
+  const ttl = opts.silent ? null : document.getElementById("ex3d-title");
+  const cues = opts.silent ? null : document.getElementById("ex3d-cues");
+  const mus = opts.silent ? null : document.getElementById("ex3d-muscles");
+  if (cues) cues.innerHTML = "";
   if (!ex) {
-    cur = null; ttl.textContent = opts.name || "Упражнение";
-    mus.textContent = "Для этого упражнения 3D-демонстрации пока нет.";
+    cur = null; if (ttl) ttl.textContent = opts.name || "Упражнение";
+    if (mus) mus.textContent = "Для этого упражнения 3D-демонстрации пока нет.";
     return false;
   }
   ex.id = key;
   const list = highlight(key === "kbswing" || key === "burpee" ? key : exId);
-  ttl.textContent = ex.name;
-  ex.cues.forEach((c, i) => { const li = document.createElement("li"); li.textContent = c; cues.appendChild(li); });
-  const names = (typeof MUSCLES !== "undefined" ? list.filter((x) => x.v >= 0.4).map((x) => MUSCLES[x.k].toLowerCase()) : []);
-  mus.innerHTML = "";
-  if (names.length) { const b = document.createElement("b"); b.textContent = "Работают: "; mus.append(b, names.join(", ")); }
+  if (ttl) ttl.textContent = ex.name;
+  if (cues) ex.cues.forEach((c, i) => { const li = document.createElement("li"); li.textContent = c; cues.appendChild(li); });
+  if (mus) {
+    const names = (typeof MUSCLES !== "undefined" ? list.filter((x) => x.v >= 0.4).map((x) => MUSCLES[x.k].toLowerCase()) : []);
+    mus.innerHTML = "";
+    if (names.length) { const b = document.createElement("b"); b.textContent = "Работают: "; mus.append(b, names.join(", ")); }
+  }
   cur = { ex, exId: key, eq: buildEquipment(ex) };
   setFingers(ex);
   cur.fit = fitFor(ex, cur.eq);
@@ -656,4 +664,4 @@ export function close3D() { if (raf) cancelAnimationFrame(raf); raf = null; cur 
 export function setSpeed(s) { speed = s; t0 = performance.now(); }
 export function cuesText() { return cur ? `${cur.ex.name}. ${cur.ex.cues.join(". ")}.` : ""; }
 export const HAS_3D = Object.keys(EX);
-window.addEventListener("resize", () => { if (renderer && cur) resize(document.getElementById("ex3d-stage")); });
+window.addEventListener("resize", () => { if (renderer && cur && curContainer) resize(curContainer); });

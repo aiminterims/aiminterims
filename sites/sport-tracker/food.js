@@ -109,7 +109,7 @@ function renderFoodCard() {
     list.forEach((e) => {
       const row = h("div", "food-row");
       const nm = nameSpan("food-row-name", e.name);
-      const meta = h("span", "food-row-meta", `${r0(e.g)} г · ${fmtInt(e.kcal)} ккал`);
+      const meta = h("span", "food-row-meta", `${amountText(e)} · ${fmtInt(e.kcal)} ккал`);
       const x = h("button", "food-row-x", "✕"); x.type = "button"; x.setAttribute("aria-label", `Удалить: ${e.name}`);
       x.addEventListener("click", () => {
         foodLog[k] = foodDay(k).filter((y) => y !== e); if (!foodLog[k].length) delete foodLog[k];
@@ -431,12 +431,35 @@ function loadFoodsDb() {
   document.head.appendChild(sc);
 }
 const isRef = (name) => REF_BY_NAME.has(name);
+// grams in one piece for foods people count rather than weigh (an egg, an apple, a slice of bread, a cutlet)
+const PIECES = {"Яйцо куриное":55,"Яйцо варёное вкрутую":55,"Яйцо перепелиное":10,"Яичный белок":33,"Яичный желток":17,"Яйца пашот":55,
+"Яблоко":150,"Яблоко зелёное":150,"Яблоко печёное":150,"Груша":150,"Банан":120,"Апельсин":150,"Мандарин":80,"Грейпфрут":300,"Лимон":100,"Лайм":60,"Киви":75,"Персик":150,"Нектарин":150,"Абрикос":40,"Слива":40,"Хурма":200,"Гранат":250,"Манго":300,"Авокадо":150,"Финики":8,"Курага":8,"Чернослив":8,"Инжир":50,"Инжир сушёный":20,"Маракуйя":40,"Фейхоа":40,
+"Огурец":120,"Помидор":120,"Помидоры черри":15,"Перец болгарский":150,"Картофель сырой":100,"Картофель варёный":100,"Картофель запечённый":150,"Морковь":80,"Лук репчатый":80,"Чеснок":5,"Огурец солёный":60,"Огурцы маринованные":30,"Кукуруза варёная":200,"Драники":70,"Оливки":4,"Маслины":4,
+"Хлеб пшеничный":30,"Хлеб ржаной":30,"Хлеб бородинский":30,"Хлеб цельнозерновой":30,"Хлеб с отрубями":30,"Хлеб тостовый":25,"Батон нарезной":30,"Хлебцы ржаные":10,"Хлебцы гречневые":10,"Хлебцы рисовые":9,"Сушки":10,"Баранки":40,"Бублик":90,"Лаваш тонкий":60,"Тортилья пшеничная":60,"Пита":60,
+"Булочка сдобная":70,"Булочка с маком":80,"Булочка для бургера":60,"Круассан":60,"Круассан с шоколадом":70,"Пирожок жареный с капустой":80,"Пирожок печёный с мясом":80,"Пирожок печёный с яблоком":80,"Беляш":120,"Чебурек":130,"Самса":120,"Ватрушка с творогом":80,"Слойка с творогом":80,"Слойка с вишней":80,"Пончик":60,
+"Блины":50,"Блины с творогом":120,"Блины с мясом":120,"Оладьи":30,"Сырники":50,"Панкейки":40,"Вафли бельгийские":80,"Хачапури по-аджарски":300,"Хачапури по-имеретински":200,"Хачапури по-мегрельски":200,
+"Котлета говяжья жареная":100,"Котлета свиная жареная":100,"Котлета домашняя (свинина и говядина)":100,"Котлета на пару говяжья":100,"Котлета куриная":100,"Котлета из индейки":100,"Рыбные котлеты":100,"Котлеты рыбные на пару":100,"Фрикадельки":20,"Голубцы":120,"Перец фаршированный":200,"Шницель":150,"Отбивная из говядины":150,"Свиная отбивная жареная":150,
+"Наггетсы куриные":18,"Наггетсы 6 шт":100,"Куриная голень":120,"Куриные крылья запечённые":40,"Куриные крылья гриль":40,"Крылья острые":40,"Рыбные палочки":25,"Крабовые палочки":17,
+"Сосиски молочные":50,"Сосиски куриные":50,"Сардельки":100,"Колбаски для гриля":100,"Хот-дог":120,"Хот-дог французский":150,
+"Пельмени варёные":12,"Пельмени замороженные":12,"Вареники с картофелем":25,"Вареники с творогом":25,"Вареники с вишней":25,"Манты":50,"Хинкали":60,"Гёдза":20,"Димсамы":25,"Равиоли с сыром":10,"Долма":40,
+"Сырок глазированный":45,"Творожок детский":100,"Йогурт фруктовый":125,"Скир":140,
+"Шоколадный батончик Сникерс":50,"Шоколадный батончик Марс":50,"Батончик Твикс":55,"Батончик Баунти":55,"Батончик Киткат":42,"Конфеты шоколадные":10,"Конфеты ассорти":10,"Конфеты карамель":5,"Ириска":7,"Зефир":30,"Маршмеллоу":6,"Пастила":25,
+"Печенье овсяное":15,"Печенье сахарное":10,"Печенье юбилейное":8,"Печенье шоколадное":15,"Печенье песочное":10,"Печенье с начинкой (Орео)":11,"Крекер":5,"Галеты":10,"Пряник":40,"Кекс":60,"Маффин шоколадный":100,"Маффин черничный":100,"Брауни":60,
+"Пирожное эклер":60,"Пирожное картошка":50,"Пирожное корзиночка":50,"Макарон":15,"Синнабон":100,"Профитроли":15,
+"Протеиновый батончик":50,"Протеиновый батончик без сахара":60,"Протеиновое печенье":60,"Батончик мюсли":30,"Батончик ореховый":35,"Батончик финиковый":40,"Рисовые хлебцы с шоколадом":17,
+"Гамбургер":110,"Чизбургер":120,"Биг Мак":210,"Бургер с говядиной":250,"Бургер с курицей":220,"Шаурма с курицей":350,"Шаурма классическая":350,"Шаурма в пите":300,"Донер кебаб":350,"Буррито с курицей":300,"Тако":100,"Кесадилья с курицей":200,"Пирожок с вишней (фастфуд)":80,
+"Ролл Филадельфия":30,"Ролл Калифорния":30,"Ролл с лососем (маки)":20,"Ролл с огурцом (маки)":20,"Ролл запечённый":35,"Ролл темпура":35,"Нигири с лососем":30,"Гункан с икрой":35,"Спринг-роллы":50,
+"Сэндвич с курицей":200,"Сэндвич с ветчиной и сыром":150,"Сэндвич с яйцом":150,"Бутерброд с маслом":40,"Бутерброд с сыром":50,"Бутерброд с колбасой":50,"Бутерброд с красной рыбой":50,"Бутерброд с икрой":40,"Бутерброд с арахисовой пастой":60,"Бутерброд с творожным сыром и лососем":80,"Тост с авокадо":120,"Тост с яйцом и авокадо":170,"Гренки":50,"Ролл с курицей":250,
+"Креветки королевские":20,"Устрицы":15,"Гребешки":20,"Пицца Маргарита":100,"Пицца Пепперони":100,"Пицца с ветчиной и грибами":100,"Пицца домашняя":100,"Чизкейк":120,"Шарлотка":120,"Пирог яблочный":120,"Пирог с капустой":120,"Пирог с мясом":120,"Тирамису":120};
+const pcOf = (f) => f.pc || PIECES[f.name] || 0;
 // a reference food's name in the app's language; other names as they were written
 function localName(name) { const r = REF_BY_NAME.get(name); return r && LANG !== "ru" && r[LANG] ? r[LANG] : name; }
 function nameSpan(cls, name) { const n = h("span", cls, localName(name)); if (REF_BY_NAME.get(name)?.[LANG] || !isRef(name)) n.setAttribute("translate", "no"); return n; }
 const normQ = (x) => String(x).toLowerCase().replace(/ё/g, "е");
 let faCat = null;
-const entryFood = (e, src) => ({ id: src + ":" + e.name, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g, src });
+const entryFood = (e, src) => ({ id: src + ":" + e.name, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g, n: e.n, pc: e.pc, src });
+// "2 шт · 110 г" for counted foods, "110 г" for weighed ones
+const amountText = (x) => x.n ? `${fmt1(x.n)} шт · ${r0(x.g)} г` : `${r0(x.g)} г`;
 // foods eaten again and again over the last 60 days, the ones of this meal first; the usual portion is the latest one
 function frequentFoods(meal, n = 8) {
   const since = new Date(); since.setDate(since.getDate() - 60);
@@ -465,7 +488,7 @@ function recentFoods(skip = new Set()) {
 function quickAdd(f, meal) {
   const k = keyOf(new Date()), m = f.g / 100;
   const per = { kcal: f.kcal, p: f.p, f: f.f, c: f.c };
-  const e = { meal, name: f.name, g: f.g, kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per, t: Date.now() };
+  const e = { meal, name: f.name, g: f.g, kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per, t: Date.now(), ...(f.n ? { n: f.n, pc: f.pc } : {}) };
   (foodLog[k] = foodLog[k] || []).push(e);
   saveFood(); renderFood();
   showToast(`Добавлено: ${f.name}, ${fmtInt(e.kcal)} ккал`, () => { foodLog[k] = foodDay(k).filter((y) => y !== e); if (!foodLog[k].length) delete foodLog[k]; saveFood(); renderFood(); });
@@ -486,7 +509,7 @@ window.visualViewport?.addEventListener("scroll", () => { if (!document.getEleme
 // tap a logged food: change its grams, meal or composition in place
 function openFoodEdit(e, k) {
   faMeal = e.meal; faOnline = []; faCat = null;
-  faPick = { src: "edit", entry: e, day: k, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g };
+  faPick = { src: "edit", entry: e, day: k, name: e.name, kcal: e.per.kcal, p: e.per.p, f: e.per.f, c: e.per.c, g: e.g, n: e.n, pc: e.pc, unit: e.n ? "pc" : "g" };
   document.getElementById("fa-q").value = "";
   document.getElementById("food-backdrop").hidden = false;
   fitFoodSheet(); renderFoodAdd();
@@ -507,7 +530,7 @@ function renderFoodAdd() {
   const hay = (f) => normQ([f.name, f.en, f.it].filter(Boolean).join(" "));
   const match = (f) => !words.length || words.every((w) => hay(f).includes(w));
   // best first: the name starts with the query, then a word of it does, then the rest
-  const rank = (f) => { const n = normQ(localName(f.name)); return n.startsWith(q) ? 0 : (" " + n).includes(" " + words[0]) ? 1 : 2; };
+  const rank = (f) => { const n = normQ(localName(f.name)); return n === q ? -1 : n.startsWith(q + " ") || n.startsWith(q + ",") ? -0.5 : n.startsWith(q) ? 0 : (" " + n).includes(" " + words[0]) ? 1 : 2; };
   const freq = frequentFoods(faMeal).filter(match);
   const refHits = words.length ? FOOD_REF.filter(match).sort((a, b) => rank(a) - rank(b)).slice(0, 60) : faCat != null ? FOOD_REF.filter((f) => f.cat === faCat) : [];
   const groups = [["Частые", freq], ["Недавние", q ? [] : recentFoods(new Set(freq.map((f) => f.name)))], ["Мои продукты", myFoods.filter(match)], [faCat != null && !q ? null : "Справочник", refHits], ["Open Food Facts", faOnline]];
@@ -515,7 +538,7 @@ function renderFoodAdd() {
     const usual = f.src === "freq" || f.src === "recent";
     const r = h("div", "fa-row");
     const b = h("button", "fa-item"); b.type = "button";
-    b.append(nameSpan("fa-name", f.name), h("span", "fa-meta", usual ? `${r0(f.g)} г · ${fmtInt(f.kcal * f.g / 100)} ккал` : `${fmtInt(f.kcal)} ккал / 100 г`));
+    b.append(nameSpan("fa-name", f.name), h("span", "fa-meta", usual ? `${amountText(f)} · ${fmtInt(f.kcal * f.g / 100)} ккал` : pcOf(f) ? `${fmtInt(f.kcal)} ккал / 100 г · 1 шт ≈ ${pcOf(f)} г` : `${fmtInt(f.kcal)} ккал / 100 г`));
     b.addEventListener("click", () => { faPick = f; renderFoodAdd(); });
     r.appendChild(b);
     if (usual) {
@@ -576,8 +599,41 @@ function renderPick() {
     l.appendChild(i); grid.appendChild(l); return i;
   };
   if (isNew) { const l = inp("name", "Название", "text"); l.parentElement.classList.add("wide"); inp("kcal", "Ккал на 100 г"); inp("p", "Белки, г"); inp("f", "Жиры, г"); inp("c", "Углеводы, г"); }
-  inp("g", "Сколько, г");
   box.appendChild(grid);
+  // how much: in grams, or in pieces with the weight of one piece
+  if (!f.unit) f.unit = pcOf(f) && !(f.src === "freq" || f.src === "recent") || f.n ? "pc" : "g";
+  if (f.unit === "pc") { f.pc = f.pc || pcOf(f) || f.g || 100; f.n = f.n || 1; vals.g = f.n * f.pc; }
+  const unitSeg = h("div", "seg fa-unit");
+  [["g", "Граммы"], ["pc", "Штуки"]].forEach(([u, label]) => {
+    const b = h("button", f.unit === u ? "on" : "", label); b.type = "button";
+    b.addEventListener("click", () => {
+      if (f.unit === u) return;
+      if (u === "pc") { f.pc = f.pc || pcOf(f) || 100; f.n = Math.max(0.5, Math.round((vals.g || f.pc) / f.pc * 2) / 2); }
+      else { f.g = vals.g; delete f.n; }
+      f.unit = u; renderFoodAdd();
+    });
+    unitSeg.appendChild(b);
+  });
+  box.appendChild(unitSeg);
+  const amt = h("div", "form-grid fa-amount");
+  if (f.unit === "g") {
+    const l = h("label", "", "Сколько, г"); const i = document.createElement("input"); i.type = "number"; i.inputMode = "decimal"; i.min = "0"; i.id = "fa-g"; i.value = vals.g ?? "";
+    i.addEventListener("input", () => { vals.g = Number(i.value.replace(",", ".")); f.g = vals.g; upd(); });
+    l.appendChild(i); amt.appendChild(l);
+  } else {
+    const l = h("label", "", "Сколько, шт"); const row = h("div", "fa-count");
+    const minus = h("button", "fa-step", "−"), plus = h("button", "fa-step", "+"); minus.type = plus.type = "button";
+    const i = document.createElement("input"); i.type = "number"; i.inputMode = "decimal"; i.min = "0"; i.step = "0.5"; i.id = "fa-n"; i.value = f.n;
+    const setN = (n) => { f.n = Math.max(0, Math.round(n * 2) / 2); i.value = f.n; vals.g = f.n * f.pc; upd(); };
+    minus.addEventListener("click", () => setN(f.n - (f.n > 1 ? 1 : 0.5)));
+    plus.addEventListener("click", () => setN(f.n + (f.n < 1 ? 0.5 : 1)));
+    i.addEventListener("input", () => { f.n = Number(i.value.replace(",", ".")) || 0; vals.g = f.n * f.pc; upd(); });
+    row.append(minus, i, plus); l.appendChild(row); amt.appendChild(l);
+    const l2 = h("label", "", "1 шт, г"); const i2 = document.createElement("input"); i2.type = "number"; i2.inputMode = "decimal"; i2.min = "0"; i2.id = "fa-pc"; i2.value = f.pc;
+    i2.addEventListener("input", () => { f.pc = Number(i2.value.replace(",", ".")) || 0; vals.g = f.n * f.pc; upd(); });
+    l2.appendChild(i2); amt.appendChild(l2);
+  }
+  box.appendChild(amt);
   if (isEdit) {
     // composition stays as it was unless the person opens it (useful after a photo estimate)
     const more = document.createElement("details"); more.className = "fa-more";
@@ -591,7 +647,7 @@ function renderPick() {
     more.appendChild(g2); box.appendChild(more);
   }
   const sum = h("div", "fa-sum"); box.appendChild(sum);
-  const upd = () => { const k = (vals.g || 0) / 100; sum.textContent = `${fmtInt((vals.kcal || 0) * k)} ккал · Б ${r1((vals.p || 0) * k)} · Ж ${r1((vals.f || 0) * k)} · У ${r1((vals.c || 0) * k)}`; };
+  const upd = () => { const k = (vals.g || 0) / 100; sum.textContent = `${f.unit === "pc" ? r0(vals.g) + " г · " : ""}${fmtInt((vals.kcal || 0) * k)} ккал · Б ${r1((vals.p || 0) * k)} · Ж ${r1((vals.f || 0) * k)} · У ${r1((vals.c || 0) * k)}`; };
   upd();
   const err = h("p", "form-error", ""); err.hidden = true; box.appendChild(err);
   const save = h("button", "settings-close", isEdit ? "Сохранить" : "Добавить"); save.type = "button";
@@ -600,7 +656,8 @@ function renderPick() {
       if (!(vals.g > 0)) { err.textContent = "Укажите вес порции"; err.hidden = false; return; }
       const e = f.entry, per = { kcal: Number(vals.kcal) || 0, p: Number(vals.p) || 0, f: Number(vals.f) || 0, c: Number(vals.c) || 0 }, m = vals.g / 100;
       const before = { ...e };
-      Object.assign(e, { meal: faMeal, g: vals.g, kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per });
+      Object.assign(e, { meal: faMeal, g: r0(vals.g), kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per });
+      if (f.unit === "pc") { e.n = f.n; e.pc = f.pc; } else { delete e.n; delete e.pc; }
       saveFood(); closeFoodAdd(); renderFood();
       showToast(`Сохранено: ${localName(e.name)}, ${fmtInt(e.kcal)} ккал`, () => { Object.assign(e, before); saveFood(); renderFood(); });
       return;
@@ -610,10 +667,10 @@ function renderPick() {
     const per = { kcal: Number(vals.kcal) || 0, p: Number(vals.p) || 0, f: Number(vals.f) || 0, c: Number(vals.c) || 0 };
     const name = String(vals.name).trim();
     if (isNew || f.src === "off") {
-      if (!myFoods.some((m) => m.name === name)) { myFoods.unshift({ id: "mine:" + Date.now(), name, ...per, g: vals.g, src: "mine", code: f.code }); saveMyFoods(); }
+      if (!myFoods.some((m) => m.name === name)) { myFoods.unshift({ id: "mine:" + Date.now(), name, ...per, g: vals.g, src: "mine", code: f.code, ...(f.unit === "pc" ? { pc: f.pc } : {}) }); saveMyFoods(); }
     }
     const k = keyOf(new Date()), m = vals.g / 100;
-    (foodLog[k] = foodLog[k] || []).push({ meal: faMeal, name, g: vals.g, kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per, t: Date.now() });
+    (foodLog[k] = foodLog[k] || []).push({ meal: faMeal, name, g: r0(vals.g), kcal: r0(per.kcal * m), p: r1(per.p * m), f: r1(per.f * m), c: r1(per.c * m), per, t: Date.now(), ...(f.unit === "pc" ? { n: f.n, pc: f.pc } : {}) });
     saveFood(); closeFoodAdd(); renderFood();
     showToast(`Добавлено: ${name}, ${fmtInt(per.kcal * m)} ккал`);
   });

@@ -1595,3 +1595,8 @@ html.lic-locked body { overflow: hidden; }
 .fstat-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .fstat-range label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--ink-dim); }
 .fstat-range input { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); padding: 8px 10px; font: inherit; font-size: 14px; color-scheme: dark; min-width: 0; }
+.fa-unit { margin: -2px 0 10px; }
+.fa-amount label:first-child { grid-column: auto; }
+.fa-count { display: flex; align-items: center; gap: 6px; }
+.fa-count input { text-align: center; min-width: 0; flex: 1; }
+.fa-step { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }

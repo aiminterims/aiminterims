@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "51";
+const APP_VER = "52";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -963,59 +963,12 @@ function muscleStats(days) {
 const levelOf = (v, days) => { const w = (v || 0) / (days / 7); return w <= 0 ? 0 : w < 1 ? 1 : w < 2.2 ? 2 : 3; };
 
 // Simple anatomical shapes on a 120×240 canvas; left side is mirrored for the right.
-const FRONT = [
-  ["shoulders", "ellipse", { cx: 31, cy: 47, rx: 8, ry: 9 }],
-  ["chest", "path", { d: "M39 46 Q48 40 59 44 L59 61 Q50 68 41 63 Q36 56 39 46 Z" }],
-  ["biceps", "ellipse", { cx: 26, cy: 70, rx: 5.5, ry: 12, transform: "rotate(10 26 70)" }],
-  ["forearms", "ellipse", { cx: 21, cy: 101, rx: 5, ry: 14, transform: "rotate(9 21 101)" }],
-  ["quads", "ellipse", { cx: 50, cy: 153, rx: 9.5, ry: 26 }],
-  ["calves", "ellipse", { cx: 51.5, cy: 200, rx: 5.5, ry: 15 }],
-];
-const FRONT_MID = [0, 1, 2].flatMap((r) => [50.5, 60.5].map((x) => ["abs", "rect", { x, y: 67 + r * 13.5, width: 9, height: 12, rx: 3 }]));
-const BACK = [
-  ["shoulders", "ellipse", { cx: 31, cy: 47, rx: 8, ry: 9 }],
-  ["lats", "path", { d: "M38 52 Q48 48 57 52 L57 94 Q47 96 40 80 Z" }],
-  ["triceps", "ellipse", { cx: 26, cy: 70, rx: 5.5, ry: 12, transform: "rotate(10 26 70)" }],
-  ["forearms", "ellipse", { cx: 21, cy: 101, rx: 5, ry: 14, transform: "rotate(9 21 101)" }],
-  ["glutes", "ellipse", { cx: 50.5, cy: 128, rx: 10, ry: 10 }],
-  ["hamstrings", "ellipse", { cx: 50, cy: 162, rx: 8.5, ry: 22 }],
-  ["calves", "ellipse", { cx: 51.5, cy: 202, rx: 6.5, ry: 15 }],
-];
-const BACK_MID = [
-  ["traps", "path", { d: "M47 34 L60 29 L73 34 L67 50 L53 50 Z" }],
-  ["lowerback", "rect", { x: 52, y: 95, width: 16, height: 20, rx: 4 }],
-];
-function drawBody(svgId, sideParts, midParts, lv) {
-  const svg = document.getElementById(svgId);
-  svg.innerHTML = "";
-  const base = (tag, a, cls = "mbase") => { const n = el(tag, a); n.setAttribute("class", cls); svg.appendChild(n); };
-  base("circle", { cx: 60, cy: 17, r: 11 });
-  base("rect", { x: 55, y: 26, width: 10, height: 10, rx: 2 });
-  base("path", { d: "M33 40 Q60 33 87 40 L84 72 Q82 96 80 113 L83 130 L37 130 L40 113 Q38 96 36 72 Z" });
-  [["M30 46 L24 74 L20 118", 12], ["M90 46 L96 74 L100 118", 12], ["M49 128 L50 182 L51.5 228", 18], ["M71 128 L70 182 L68.5 228", 18]]
-    .forEach(([d, w]) => { const n = el("path", { d, "stroke-width": w }); n.setAttribute("class", "mlimb"); svg.appendChild(n); });
-  const draw = (id, tag, a, mirror) => {
-    const n = el(tag, a);
-    if (mirror) n.setAttribute("transform", `translate(120 0) scale(-1 1) ${a.transform || ""}`);
-    n.setAttribute("class", `mus l${lv[id] || 0}${muscleSel === id ? " sel" : ""}`);
-    n.dataset.m = id;
-    n.setAttribute("aria-label", MUSCLES[id]);
-    svg.appendChild(n);
-  };
-  sideParts.forEach(([id, tag, a]) => { draw(id, tag, a, false); draw(id, tag, a, true); });
-  midParts.forEach(([id, tag, a]) => draw(id, tag, a, false));
-}
 function renderMuscles() {
   const st = muscleStats(muscleDays);
   const lv = {};
   Object.keys(MUSCLES).forEach((id) => { lv[id] = levelOf(st.sum[id], muscleDays); });
-  if (typeof drawAnatomy === "function") {
-    drawAnatomy("map-front", ANAT_FRONT_SIDE, ANAT_FRONT_MID, lv, muscleSel);
-    drawAnatomy("map-back", ANAT_BACK_SIDE, ANAT_BACK_MID, lv, muscleSel);
-  } else {
-    drawBody("map-front", FRONT, FRONT_MID, lv);
-    drawBody("map-back", BACK, BACK_MID, lv);
-  }
+  drawPhotoMap("map-front", "front", lv, muscleSel);
+  drawPhotoMap("map-back", "back", lv, muscleSel);
   document.querySelectorAll("#muscle-seg button").forEach((b) => b.classList.toggle("on", Number(b.dataset.days) === muscleDays));
 
   const info = document.getElementById("muscle-info");

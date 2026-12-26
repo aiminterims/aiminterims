@@ -889,21 +889,13 @@ body { padding-bottom: 96px; }
 #muscle-panel .panel-head { align-items: center; }
 .body-maps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 6px; }
 .body-maps figure { margin: 0; text-align: center; }
-.body-maps svg { width: 100%; max-width: 160px; height: auto; display: block; margin: 0 auto; }
+.body-maps svg { width: 100%; max-width: 180px; height: auto; display: block; margin: 0 auto; border-radius: 12px; }
 .body-maps figcaption { font-size: 11px; color: var(--ink-faint); margin-top: 2px; }
 .mbase { fill: #1F2430; }
 .mlimb { stroke: #1F2430; stroke-linecap: round; fill: none; }
-.mus { fill: #2B3140; stroke: var(--surface); stroke-width: 0.8; cursor: pointer; transition: fill 0.3s ease; }
-.mus.l1 { fill: rgba(61, 168, 116, 0.38); }
-.mus.l2 { fill: rgba(61, 168, 116, 0.68); }
-.mus.l3 { fill: #3DA874; }
-.mus.sel { stroke: var(--accent); stroke-width: 1.6; }
 .muscle-legend { display: flex; justify-content: center; gap: 12px; font-size: 11px; color: var(--ink-faint); margin-bottom: 8px; }
 .muscle-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .muscle-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; background: #2B3140; }
-.muscle-legend i.l1 { background: rgba(61, 168, 116, 0.38); }
-.muscle-legend i.l2 { background: rgba(61, 168, 116, 0.68); }
-.muscle-legend i.l3 { background: #3DA874; }
 .muscle-info { font-size: 12.5px; color: var(--ink); text-align: center; min-height: 18px; margin-bottom: 6px; }
 .muscle-info:empty { display: none; }
 .muscle-stale { font-size: 12px; line-height: 1.5; color: var(--ink-dim); border-top: 1px solid var(--border); padding-top: 9px; }
@@ -920,7 +912,6 @@ body { padding-bottom: 96px; }
 .dictate-btn.on { background: var(--accent); color: #0E1420; border-color: var(--accent); }
 .mbase { fill: #222733; }
 .mlimb { stroke: #222733; }
-.mus { fill: #2F3646; stroke: #1A1E27; stroke-width: 1; }
 
 /* ---------- strength log ---------- */
 .dset { padding: 9px 0; border-top: 1px solid var(--border); }
@@ -976,18 +967,10 @@ body { padding-bottom: 96px; }
 
 /* anatomical figure */
 .body-maps svg { max-width: 170px; }
-.anat-neutral { fill: #3A3340; stroke: #0F1218; stroke-width: 1.1; stroke-linejoin: round; }
-.mus { fill: #4A4F5C; stroke: #0F1218; stroke-width: 1.1; stroke-linejoin: round; }
-.mus.l1 { fill: #3DA874; }  /* слегка — зелёный */
-.mus.l2 { fill: #E8913A; }  /* средне — оранжевый */
-.mus.l3 { fill: #D9473F; }  /* сильно — красный */
-.mus.sel { stroke: #8FB3F7; stroke-width: 2.2; }
-.anat-over { pointer-events: none; }
 .muscle-legend i { background: #4A4F5C; }
 .muscle-legend i.l1 { background: #3DA874; }
 .muscle-legend i.l2 { background: #E8913A; }
 .muscle-legend i.l3 { background: #D9473F; }
-.anat-sil { fill: #231F2B; stroke: #0F1218; stroke-width: 1.2; }
 
 /* ---------- tab bar ---------- */
 .tabbar {
@@ -1439,3 +1422,10 @@ html.lic-locked body { overflow: hidden; }
 .year-goal { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .year-goal-h { font-size: 13px; font-weight: 600; color: var(--ink-dim); margin-bottom: 8px; }
 .state-sub { margin-top: 14px; }
+
+/* muscle map on the photo: the tint layer recolours the skin (relief stays), the zone layer adds a light wash and takes taps */
+.mus-tint { mix-blend-mode: color; pointer-events: none; fill: #7A7F8C; opacity: 0.95; }
+.mus-tint.l1 { fill: #3DA874; } .mus-tint.l2 { fill: #E8913A; } .mus-tint.l3 { fill: #D9473F; }
+.mus { fill: #4A4F5C; fill-opacity: 0.12; stroke: none; cursor: pointer; transition: fill 0.3s ease; }
+.mus.l1 { fill: #3DA874; fill-opacity: 0.22; } .mus.l2 { fill: #E8913A; fill-opacity: 0.26; } .mus.l3 { fill: #D9473F; fill-opacity: 0.3; }
+.mus.sel { stroke: #8FB3F7; stroke-width: 3; stroke-opacity: 1; }

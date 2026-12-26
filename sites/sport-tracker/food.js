@@ -53,9 +53,9 @@ function burnedOn(k) { return bmr() * 1.2 + (typeof dayKcal === "function" ? day
 // grams per kg of body weight by goal; carbs take the calories that are left
 const MACRO_RULES = { lose: { p: 2, f: 0.8, k: 0.85 }, keep: { p: 1.6, f: 1, k: 1 }, gain: { p: 1.8, f: 1, k: 1.1 } };
 // own numbers (any of kcal, protein, fat, carbs) are kept; the rest is worked out around them
-function autoTargets(own = {}) {
+function autoTargets(own = {}, day = keyOf(new Date())) {
   const p = profileDefaults(), kg = kcalWeight().kg, rule = MACRO_RULES[p.goal];
-  const keep = bmr() * 1.2 + (typeof dayKcal === "function" ? dayKcal(keyOf(new Date())) : 0);
+  const keep = bmr() * 1.2 + (typeof dayKcal === "function" ? dayKcal(day) : 0);
   const kcal = own.kcal || keep * rule.k;
   const pr = own.p || kg * rule.p;
   let fat = own.f || Math.max(kg * rule.f, (kcal * 0.2) / 9);
@@ -63,9 +63,9 @@ function autoTargets(own = {}) {
   if (!own.c && carb < 50) { if (!own.f) fat = Math.max(30, fat - (50 - carb) * 4 / 9); carb = Math.max(50, (kcal - pr * 4 - fat * 9) / 4); }
   return { kcal: r0(kcal), p: r0(pr), f: r0(fat), c: r0(carb), goal: p.goal, rule };
 }
-function foodTargets() {
+function foodTargets(day) {
   const own = foodProf.custom || {};
-  return { ...autoTargets(own), own };
+  return { ...autoTargets(own, day), own };
 }
 const GOALS_FOOD = { lose: "Снижение веса", keep: "Поддержание", gain: "Набор массы" };
 
@@ -130,7 +130,7 @@ function goalState(x, goal) {
   const pct = goal ? (x / goal) * 100 : 0;
   return { pct: Math.round(pct), st: pct > 110 ? "over" : pct >= 90 ? "ok" : "under" };
 }
-const MACRO_COL = { p: "#6C9BF2", f: "#E3B341", c: "#4FB286" };
+const MACRO_COL = { p: "#A285F0", f: "#E3B341", c: "#4FB286" };
 function foodTop(t, tg) {
   const wrap = h("div", "food-top");
   // calories: a ring with the number inside
@@ -181,20 +181,28 @@ function renderFoodBalance(id, days = 14) {
   head.append(h("span", "panel-title", "Баланс калорий"), h("span", "panel-meta", avg == null ? `${days} дней` : `в среднем ${avg > 0 ? "+" : avg < 0 ? "−" : ""}${fmtInt(Math.abs(avg))} ккал в день`));
   c.appendChild(head);
   if (!logged.length) { c.appendChild(h("div", "hint", "Записывайте еду во вкладке «Питание» — здесь появится сравнение съеденного и потраченного")); return; }
-  const W = 340, H = 130, pb = 16, pt = 10;
+  const W = 340, H = 160, pb = 16, pt = 18;
   const max = Math.max(...rows.map((r) => Math.max(r.eat, r.out)), 1000);
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Съедено и потрачено по дням" });
-  const bw = W / days;
+  const bw = W / days, GREEN = "#3DA874", RED = "#E05A4E";
+  const Y = (v) => H - pb - (v / max) * (H - pb - pt);
   rows.forEach((r, i) => {
-    const x = i * bw, Y = (v) => H - pb - (v / max) * (H - pb - pt);
-    svg.appendChild(el("rect", { x: x + bw * 0.12, y: Y(r.out), width: bw * 0.36, height: H - pb - Y(r.out), rx: 2, fill: cssVar("--ink-faint") || "#5B6373", opacity: 0.6 }));
-    if (r.eat) svg.appendChild(el("rect", { x: x + bw * 0.52, y: Y(r.eat), width: bw * 0.36, height: H - pb - Y(r.eat), rx: 2, fill: r.eat > r.out ? "#E8913A" : "#3DA874" }));
-    if (i % 3 === days % 3 || i === days - 1) svg.appendChild(el("text", { x: x + bw / 2, y: H - 3, "text-anchor": "middle", "font-size": 9, fill: cssVar("--ink-dim") }, String(r.d.getDate())));
+    const x = i * bw + bw * 0.14, w = bw * 0.72;
+    // the norm (what was spent) behind, the food eaten in front of it
+    svg.appendChild(el("rect", { x, y: Y(r.out), width: w, height: H - pb - Y(r.out), rx: 3, fill: "rgba(255,255,255,0.16)" }));
+    if (r.eat) {
+      const over = r.eat > r.out;
+      svg.appendChild(el("rect", { x, y: Y(r.eat), width: w, height: H - pb - Y(r.eat), rx: 3, fill: over ? RED : GREEN }));
+      if (over) svg.appendChild(el("line", { x1: x - 2, x2: x + w + 2, y1: Y(r.out), y2: Y(r.out), stroke: "#7A1C14", "stroke-width": 1.6, "stroke-dasharray": "3 2" }));
+      const pct = Math.round((r.eat / r.out) * 100);
+      const t = el("text", { x: x + w / 2, y: Math.min(Y(r.eat), Y(r.out)) - 4, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, style: `fill:${over ? RED : GREEN}` }, `${pct}%`);
+      svg.appendChild(t);
+    }
+    if (i % 3 === days % 3 || i === days - 1) svg.appendChild(el("text", { x: x + w / 2, y: H - 3, "text-anchor": "middle", "font-size": 9, fill: cssVar("--ink-dim") }, String(r.d.getDate())));
   });
-  const ch = h("div", "chart"); ch.appendChild(svg); c.appendChild(ch);
+  const ch = h("div", "chart"); ch.setAttribute("translate", "no"); ch.appendChild(svg); c.appendChild(ch);
   const leg = h("div", "food-legend");
-  leg.innerHTML = "";
-  [["#5B6373", "потрачено"], ["#3DA874", "съедено, дефицит"], ["#E8913A", "съедено, профицит"]].forEach(([col, n]) => { const s = h("span", ""); const i = h("i", ""); i.style.background = col; s.append(i, n); leg.appendChild(s); });
+  [["rgba(255,255,255,0.25)", "норма расхода"], [GREEN, "съедено, недобор"], [RED, "съедено, перебор"]].forEach(([col, n]) => { const s2 = h("span", ""); const i = h("i", ""); i.style.background = col; s2.append(i, n); leg.appendChild(s2); });
   c.appendChild(leg);
 }
 
@@ -254,9 +262,99 @@ function renderFoodProfile() {
   c.appendChild(hint);
 }
 
+// ---------- statistics over a period: calories and each of protein, fat, carbs ----------
+const STAT_PERIODS = [[1, "День"], [3, "3 дня"], [7, "Неделя"], [30, "Месяц"]];
+const STAT_METRICS = [["kcal", "Калории", "ккал"], ["p", "Белки", "г"], ["f", "Жиры", "г"], ["c", "Углеводы", "г"]];
+let statDays = Number(localStorage.getItem("sport.foodStatDays")) || 7, statMetric = localStorage.getItem("sport.foodStatMetric") || "kcal";
+function renderFoodStats() {
+  const c = document.getElementById("food-stats");
+  if (!c) return;
+  c.innerHTML = "";
+  const head = h("div", "panel-head");
+  head.appendChild(h("span", "panel-title", "Статистика"));
+  const seg = h("div", "seg");
+  STAT_PERIODS.forEach(([n, label]) => {
+    const b = h("button", n === statDays ? "on" : "", label); b.type = "button";
+    b.addEventListener("click", () => { statDays = n; localStorage.setItem("sport.foodStatDays", n); renderFoodStats(); });
+    seg.appendChild(b);
+  });
+  head.appendChild(seg);
+  c.appendChild(head);
+  // the days of the period, oldest first; only days with food count for averages
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const days = [];
+  for (let i = statDays - 1; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); const k = keyOf(d); days.push({ k, d, t: foodTotals(k), tg: foodTargets(k), has: foodDay(k).length > 0 }); }
+  const logged = days.filter((x) => x.has);
+  const avg = (key, src) => logged.length ? logged.reduce((a, x) => a + x[src][key], 0) / logged.length : 0;
+  c.appendChild(h("div", "fstat-sub", statDays === 1 ? "Сегодня" : logged.length ? `Среднее за день · записано ${logged.length} из ${statDays} дней` : `Нет записей за ${statDays} дней`));
+  // four tiles: average eaten, % of target; a tap picks what the chart shows
+  const tiles = h("div", "fstat-tiles");
+  STAT_METRICS.forEach(([key, name, unit]) => {
+    const x = avg(key, "t"), goal = avg(key, "tg") || foodTargets()[key], g = goalState(x, goal);
+    const b = h("button", "fstat-tile " + g.st + (statMetric === key ? " on" : "")); b.type = "button";
+    b.style.setProperty("--mc", key === "kcal" ? "var(--accent)" : MACRO_COL[key]);
+    const v = h("b", "", `${fmtInt(x)}`); v.setAttribute("translate", "no");
+    const bar = h("span", "fstat-bar"); const fi = h("i", ""); fi.style.width = `${Math.min(100, g.pct / 1.3)}%`; const mk = h("u", ""); bar.append(fi, mk);
+    b.append(h("span", "fstat-name", name), v, h("span", "fstat-of", key === "kcal" ? `из ${fmtInt(goal)}` : `из ${fmtInt(goal)} ${unit}`), bar, h("span", "fstat-pct", logged.length ? `${g.pct}%` : "—"));
+    b.addEventListener("click", () => { statMetric = key; localStorage.setItem("sport.foodStatMetric", key); renderFoodStats(); });
+    tiles.appendChild(b);
+  });
+  c.appendChild(tiles);
+  const [mKey, mName, mUnit] = STAT_METRICS.find((m) => m[0] === statMetric);
+  const col = mKey === "kcal" ? "#5B8DEF" : MACRO_COL[mKey], OVER = "#E8913A";
+  const W = 340, H = 150, pb = 18, pt = 18;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": mName });
+  if (statDays === 1) {
+    // one day: how the chosen value splits across meals
+    const k = days[0].k, goal = days[0].tg[mKey];
+    const vals = MEALS.map((m) => ({ n: m.name, v: foodDay(k).filter((e) => e.meal === m.id).reduce((a, e) => a + (e[mKey] || 0), 0) }));
+    const max = Math.max(goal * 0.5, ...vals.map((x) => x.v), 1), bw = W / 4;
+    vals.forEach((x, i) => {
+      const bh = (x.v / max) * (H - pb - pt), X = i * bw + bw * 0.2, w = bw * 0.6;
+      svg.appendChild(el("rect", { x: X, y: H - pb - (H - pb - pt), width: w, height: H - pb - pt, rx: 4, fill: "rgba(255,255,255,0.06)" }));
+      if (x.v) svg.appendChild(el("rect", { x: X, y: H - pb - bh, width: w, height: bh, rx: 4, fill: col }));
+      svg.appendChild(el("text", { x: X + w / 2, y: H - pb - bh - 4, "text-anchor": "middle", "font-size": 10, "font-weight": 700, style: `fill:${col}` }, x.v ? `${fmtInt(x.v)}` : ""));
+      svg.appendChild(el("text", { x: X + w / 2, y: H - 4, "text-anchor": "middle", "font-size": 10, style: "fill:var(--ink-dim)" }, tr(x.n)));
+    });
+  } else {
+    // several days: eaten per day against that day's target (dashed), % above each bar
+    const max = Math.max(...days.map((x) => Math.max(x.t[mKey], x.tg[mKey])), 1), bw = W / days.length, Y = (v) => H - pb - (v / max) * (H - pb - pt);
+    const showPct = days.length <= 14, every = days.length > 14 ? 5 : days.length > 7 ? 2 : 1;
+    days.forEach((x, i) => {
+      const X = i * bw + bw * 0.16, w = bw * 0.68, v = x.t[mKey], goal = x.tg[mKey], over = v > goal * 1.1;
+      if (v) svg.appendChild(el("rect", { x: X, y: Y(v), width: w, height: H - pb - Y(v), rx: Math.min(4, w / 3), fill: over ? OVER : col }));
+      svg.appendChild(el("line", { x1: X - 1.5, x2: X + w + 1.5, y1: Y(goal), y2: Y(goal), stroke: over ? "#7A3A0A" : "rgba(255,255,255,0.55)", "stroke-width": 1.4, "stroke-dasharray": "3 2" }));
+      if (v && showPct) svg.appendChild(el("text", { x: X + w / 2, y: Math.min(Y(v), Y(goal)) - 4, "text-anchor": "middle", "font-size": days.length > 7 ? 8 : 9.5, "font-weight": 700, style: `fill:${over ? OVER : col}` }, `${Math.round((v / goal) * 100)}%`));
+      if (i % every === (days.length - 1) % every) svg.appendChild(el("text", { x: X + w / 2, y: H - 4, "text-anchor": "middle", "font-size": 9, style: "fill:var(--ink-dim)" }, days.length <= 7 ? new Intl.DateTimeFormat(LOCALE, { weekday: "short" }).format(x.d) : String(x.d.getDate())));
+    });
+  }
+  const ch = h("div", "chart fstat-chart"); ch.setAttribute("translate", "no"); ch.appendChild(svg); c.appendChild(ch);
+  const sumP = logged.reduce((a, x) => a + x.t[mKey], 0);
+  c.appendChild(h("div", "fstat-caption", statDays === 1 ? `${mName} по приёмам пищи, ${mUnit}` : `${mName}: всего ${fmtInt(sumP)} ${mUnit} · пунктир — цель дня`));
+  // where the calories come from: actual shares against the target shares
+  const tot = logged.reduce((a, x) => ({ p: a.p + x.t.p, f: a.f + x.t.f, c: a.c + x.t.c }), { p: 0, f: 0, c: 0 });
+  const tgt = foodTargets();
+  const share = (o) => { const k = o.p * 4 + o.f * 9 + o.c * 4 || 1; return { p: (o.p * 4) / k * 100, f: (o.f * 9) / k * 100, c: (o.c * 4) / k * 100 }; };
+  const box = h("div", "fstat-split");
+  box.appendChild(h("div", "fstat-split-t", "Откуда калории"));
+  [["Съедено", logged.length ? share(tot) : null], ["Цель", share(tgt)]].forEach(([label, sh]) => {
+    const row = h("div", "fstat-split-row");
+    row.appendChild(h("span", "fstat-split-l", label));
+    const bar = h("div", "fstat-split-bar");
+    if (sh) ["p", "f", "c"].forEach((key) => { const seg2 = h("i", ""); seg2.style.width = `${sh[key]}%`; seg2.style.background = MACRO_COL[key]; if (sh[key] >= 9) { seg2.textContent = `${Math.round(sh[key])}%`; seg2.setAttribute("translate", "no"); } bar.appendChild(seg2); });
+    row.appendChild(bar);
+    box.appendChild(row);
+  });
+  const leg = h("div", "food-legend");
+  [["p", "Белки"], ["f", "Жиры"], ["c", "Углеводы"]].forEach(([key, n]) => { const s2 = h("span", ""); const i = h("i", ""); i.style.background = MACRO_COL[key]; s2.append(i, n); leg.appendChild(s2); });
+  box.appendChild(leg);
+  c.appendChild(box);
+}
+
 function renderFood() {
   if (!foodsDbState && (typeof curTab === "undefined" || curTab === "food")) loadFoodsDb();
   renderFoodCard();
+  renderFoodStats();
   renderFoodBalance("food-balance");
   renderFoodBalance("food-balance-dash");
   renderFoodProfile();

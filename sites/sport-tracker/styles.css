@@ -1566,3 +1566,27 @@ html.lic-locked body { overflow: hidden; }
 .fa-more .form-grid label:first-child { grid-column: auto; }
 .food-mbar { background: rgba(255, 255, 255, 0.09); }
 .food-mbar u { background: rgba(255, 255, 255, 0.55); }
+
+/* food statistics */
+#food-stats .panel-head { flex-wrap: wrap; gap: 8px; }
+#food-stats .seg { max-width: none; }
+.fstat-sub { font-size: 12px; color: var(--ink-dim); margin: 2px 0 10px; }
+.fstat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.fstat-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: var(--surface-2); border: 1px solid transparent; border-radius: 12px; padding: 8px 7px 7px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.fstat-tile.on { border-color: var(--mc); background: color-mix(in srgb, var(--mc) 14%, var(--surface-2)); }
+.fstat-name { font-size: 11px; font-weight: 600; color: var(--ink-dim); }
+.fstat-tile b { font-size: 17px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.fstat-of { font-size: 10px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fstat-bar { position: relative; width: 100%; height: 5px; border-radius: 5px; background: rgba(255,255,255,0.09); margin: 4px 0 2px; }
+.fstat-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--mc); }
+.fstat-tile.over .fstat-bar i { background: #E8913A; }
+.fstat-bar u { position: absolute; left: 76.9%; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,0.55); }
+.fstat-pct { font-size: 11px; font-weight: 700; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.fstat-tile.ok .fstat-pct { color: #3DA874; } .fstat-tile.over .fstat-pct { color: #E8913A; }
+.fstat-caption { font-size: 11.5px; color: var(--ink-dim); margin: 4px 0 12px; }
+.fstat-split { border-top: 1px solid var(--border); padding-top: 10px; }
+.fstat-split-t { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+.fstat-split-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin-bottom: 6px; }
+.fstat-split-l { font-size: 12px; color: var(--ink-dim); }
+.fstat-split-bar { display: flex; height: 18px; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,0.06); }
+.fstat-split-bar i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 10.5px; font-weight: 700; color: #10131A; }

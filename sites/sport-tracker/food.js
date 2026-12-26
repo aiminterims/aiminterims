@@ -175,16 +175,16 @@ function renderFoodBalance(id, days = 14) {
   c.innerHTML = "";
   const today0 = new Date(); today0.setHours(12, 0, 0, 0);
   const rows = [];
-  for (let i = days - 1; i >= 0; i--) { const d = new Date(today0); d.setDate(d.getDate() - i); const k = keyOf(d); rows.push({ k, d, eat: foodTotals(k).kcal, out: burnedOn(k) }); }
+  for (let i = days - 1; i >= 0; i--) { const d = new Date(today0); d.setDate(d.getDate() - i); const k = keyOf(d); rows.push({ k, d, eat: foodTotals(k).kcal, out: foodTargets(k).kcal }); } // the same daily target as everywhere else
   const logged = rows.filter((r) => r.eat > 0);
   const head = h("div", "panel-head");
   const avg = logged.length ? r0(logged.reduce((a, r) => a + (r.eat - r.out), 0) / logged.length) : null;
-  head.append(h("span", "panel-title", "Баланс калорий"), h("span", "panel-meta", avg == null ? `${days} дней` : `в среднем ${avg > 0 ? "+" : avg < 0 ? "−" : ""}${fmtInt(Math.abs(avg))} ккал в день`));
+  head.append(h("span", "panel-title", "Баланс калорий"), h("span", "panel-meta", avg == null ? `${days} дней` : `в среднем ${avg > 0 ? "+" : avg < 0 ? "−" : ""}${fmtInt(Math.abs(avg))} ккал к цели в день`));
   c.appendChild(head);
-  if (!logged.length) { c.appendChild(h("div", "hint", "Записывайте еду во вкладке «Питание» — здесь появится сравнение съеденного и потраченного")); return; }
+  if (!logged.length) { c.appendChild(h("div", "hint", "Записывайте еду во вкладке «Питание» — здесь появится сравнение съеденного с целью")); return; }
   const W = 340, H = 160, pb = 16, pt = 18;
   const max = Math.max(...rows.map((r) => Math.max(r.eat, r.out)), 1000);
-  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Съедено и потрачено по дням" });
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Съедено и цель по дням" });
   const bw = W / days, GREEN = "#3DA874", RED = "#E05A4E";
   const Y = (v) => H - pb - (v / max) * (H - pb - pt);
   rows.forEach((r, i) => {
@@ -203,7 +203,7 @@ function renderFoodBalance(id, days = 14) {
   });
   const ch = h("div", "chart"); ch.setAttribute("translate", "no"); ch.appendChild(svg); c.appendChild(ch);
   const leg = h("div", "food-legend");
-  [["rgba(255,255,255,0.25)", "норма расхода"], [GREEN, "съедено, недобор"], [RED, "съедено, перебор"]].forEach(([col, n]) => { const s2 = h("span", ""); const i = h("i", ""); i.style.background = col; s2.append(i, n); leg.appendChild(s2); });
+  [["rgba(255,255,255,0.25)", "цель по калориям"], [GREEN, "съедено, недобор"], [RED, "съедено, перебор"]].forEach(([col, n]) => { const s2 = h("span", ""); const i = h("i", ""); i.style.background = col; s2.append(i, n); leg.appendChild(s2); });
   c.appendChild(leg);
 }
 

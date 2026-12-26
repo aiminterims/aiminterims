@@ -130,6 +130,8 @@
     <div id="kcal-card" hidden></div>
   </section>
 
+  <section class="panel" id="food-balance-dash"></section>
+
   <section class="panel">
     <div class="panel-head">
       <span class="panel-title" id="heat-title">Год</span>
@@ -245,6 +247,12 @@
   <section class="panel" id="reports-card"></section>
   </div>
 
+  <div class="tab" data-tab="food" hidden>
+  <section class="panel food-card" id="food-card"></section>
+  <section class="panel" id="food-balance"></section>
+  <section class="panel" id="food-profile"></section>
+  </div>
+
   <div class="tab" data-tab="plan" hidden>
     <div id="plan-root"></div>
     <section class="panel" id="fast-plan"></section>
@@ -323,6 +331,7 @@
 <nav class="tabbar" id="tabbar" aria-label="Разделы">
   <button type="button" data-tab="cal" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="9" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="15.5" width="7" height="5" rx="2"/></svg><span>Дашборд</span></button>
   <button type="button" data-tab="dash"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Активности</span></button>
+  <button type="button" data-tab="food"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7s1 4 3 4"/></svg><span>Питание</span></button>
   <button type="button" data-tab="plan"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7.5 15l4-4 3 3 5-6"/></svg><span>План</span></button>
 </nav>
 
@@ -603,6 +612,7 @@
 <script src="./fasting.js"></script>
 <script src="./activity.js"></script>
 <script src="./gps.js"></script>
+<script src="./food.js"></script>
 <script src="./license.js"></script>
 <script src="./nav.js"></script>
 </body>

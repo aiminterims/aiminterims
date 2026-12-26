@@ -316,17 +316,20 @@ function renderFoodStats(id = "food-stats") {
   for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) { const k = keyOf(d); days.push({ k, d: new Date(d), t: foodTotals(k), tg: foodTargets(k), has: foodDay(k).length > 0 }); }
   const nDays = days.length;
   const logged = days.filter((x) => x.has);
-  const avg = (key, src) => logged.length ? logged.reduce((a, x) => a + x[src][key], 0) / logged.length : 0;
+  // totals for the whole period: every day counts toward both the eaten sum and the target sum,
+  // logged or not — so the tiles actually change when the period changes, instead of staying at a
+  // per-day average that looks the same whatever period is picked
+  const total = (key, src) => days.reduce((a, x) => a + (x[src][key] || 0), 0);
   const span = nDays === 1 ? (keyOf(days[0].d) === keyOf(new Date()) ? "Сегодня" : dFmt(days[0].d, { day: "numeric", month: "long", year: "numeric" }))
     : `${dFmt(from, { day: "numeric", month: "short", ...(from.getFullYear() !== to.getFullYear() ? { year: "numeric" } : {}) })} – ${dFmt(to, { day: "numeric", month: "short", year: "numeric" })}`;
   const sub = h("div", "fstat-sub");
   const sp = h("span", "", span); sp.setAttribute("translate", "no"); sub.appendChild(sp);
-  if (nDays > 1) { sub.append(" · "); sub.appendChild(h("span", "", logged.length ? `среднее за день, записано ${logged.length} из ${nDays} дней` : `нет записей за ${nDays} дней`)); }
+  if (nDays > 1) { sub.append(" · "); sub.appendChild(h("span", "", logged.length ? `сумма за период, записано ${logged.length} из ${nDays} дней` : `нет записей за ${nDays} дней`)); }
   c.appendChild(sub);
-  // four tiles: average eaten, % of target; a tap picks what the chart shows
+  // four tiles: total eaten over the period, % of the period's target; a tap picks what the chart shows
   const tiles = h("div", "fstat-tiles");
   STAT_METRICS.forEach(([key, name, unit]) => {
-    const x = avg(key, "t"), goal = avg(key, "tg") || foodTargets()[key], g = goalState(x, goal);
+    const x = total(key, "t"), goal = total(key, "tg") || foodTargets()[key] * nDays, g = goalState(x, goal);
     const b = h("button", "fstat-tile " + g.st + (statMetric === key ? " on" : "")); b.type = "button";
     b.style.setProperty("--mc", key === "kcal" ? "var(--accent)" : MACRO_COL[key]);
     const v = h("b", "", `${fmtInt(x)}`); v.setAttribute("translate", "no");

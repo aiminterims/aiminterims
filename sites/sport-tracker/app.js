@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "49";
+const APP_VER = "50";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -630,7 +630,7 @@ function beep(freq = 880, ms = 140, vol = 0.25) {
   } catch {}
 }
 const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
-// one screen wake lock shared by the timer, rest, plank timer, camera and GPS: released only when nobody needs it
+// one screen wake lock shared by the timer, rest, plank timer and GPS: released only when nobody needs it
 const awakeFor = new Set();
 async function keepAwake(on, why = "timer") {
   if (on) awakeFor.add(why); else awakeFor.delete(why);
@@ -1448,28 +1448,11 @@ function setRing(id, percent) {
 }
 
 // --- render pieces ---
+// weekly goal counter in Settings
 function renderWeek() {
   const mon = mondayOf(today);
-  const wrap = document.getElementById("week-days");
-  wrap.innerHTML = "";
   let count = 0;
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(mon); d.setDate(mon.getDate() + i);
-    const k = keyOf(d);
-    const isDone = !!done[k];
-    if (isDone) count++;
-    const cell = document.createElement("div");
-    cell.className = "week-day" + (d > today && k !== todayKey ? " future" : "");
-    const dot = document.createElement("div");
-    dot.className = "week-dot" + (isDone ? " done" : "") + (k === todayKey ? " today" : "");
-    const lbl = document.createElement("span");
-    lbl.textContent = DOW[i];
-    cell.append(dot, lbl);
-    wrap.appendChild(cell);
-  }
-  const meta = document.getElementById("week-count");
-  meta.textContent = count >= weeklyGoal ? `${count} из ${weeklyGoal} · цель выполнена` : `${count} из ${weeklyGoal}`;
-  meta.classList.toggle("met", count >= weeklyGoal);
+  for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(mon.getDate() + i); if (done[keyOf(d)]) count++; }
   document.getElementById("week-goal-count").textContent = `${count}/${weeklyGoal}`;
   document.getElementById("week-goal-value").textContent = weeklyGoal;
   document.getElementById("week-goal-dec").disabled = weeklyGoal <= 1;

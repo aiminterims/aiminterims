@@ -207,9 +207,6 @@ function renderToday() {
   else mk("Записать тренировку", () => openDay(todayKey));
   mk("Заминка", () => startGuided("Заминка", COOLDOWN));
   c.appendChild(btns);
-  const cb = hh("button", "ghost-btn cam-cta", "Камера-тренер: считает повторы и правит технику"); cb.type = "button";
-  cb.addEventListener("click", () => openCamera());
-  c.appendChild(cb);
 }
 function renderLevel() {
   const c = document.getElementById("level-card");

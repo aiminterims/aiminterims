@@ -470,7 +470,7 @@ body {
   padding: 13px 14px 14px;
   margin-top: 14px;
 }
-.week-card { margin: 0 0 14px; }
+
 .panel-head {
   display: flex;
   align-items: baseline;
@@ -481,17 +481,13 @@ body {
 .panel-meta { font-size: 12px; font-weight: 500; color: var(--ink-dim); }
 .panel-meta.met { color: var(--done); }
 
-/* ---------- week ---------- */
-.week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.week-day { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.week-day span { font-size: 10.5px; font-weight: 500; color: var(--ink-faint); }
-.week-dot {
-  width: 22px; height: 22px; border-radius: 50%;
-  background: var(--surface-2); border: 1px solid var(--border);
-}
-.week-dot.done { background: var(--done); border-color: var(--done); }
-.week-dot.today { box-shadow: 0 0 0 2px var(--accent); }
-.week-day.future .week-dot { opacity: 0.45; }
+
+
+
+
+
+
+
 
 /* ---------- month summary ---------- */
 .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
@@ -599,10 +595,10 @@ body { padding: 14px 14px 40px; }
 .stat-tile .value { font-size: 21px; }
 .stat-tile .label { font-size: 10.5px; margin-top: 3px; }
 .streak-row { padding: 9px 14px; margin-bottom: 10px; }
-.week-card { padding: 10px 14px 11px; margin-bottom: 12px; }
-.week-card .panel-head { margin-bottom: 8px; }
-.week-day { gap: 3px; }
-.week-dot { width: 18px; height: 18px; }
+
+
+
+
 .month-nav { margin-bottom: 8px; }
 .dow-row { margin-bottom: 6px; }
 .grid { gap: 5px; }
@@ -1136,42 +1132,34 @@ body { padding-bottom: 170px; }
 .timer-tabs.guided button { opacity: 0.45; }
 .timer-tabs.guided button.on { background: none; color: var(--ink-dim); }
 
-/* ---------- camera coach ---------- */
-.cam-screen {
-  position: fixed; inset: 0; z-index: 16; background: #0A0C10;
-  display: flex; flex-direction: column; align-items: center;
-  padding: calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)); overflow-y: auto;
-}
-.cam-screen[hidden] { display: none; }
-.cam-screen > * { width: 100%; max-width: 520px; }
-.cam-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.cam-ex { flex: 1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; }
-.cam-ex::-webkit-scrollbar { display: none; }
-.cam-ex .chip { flex: none; font-size: 12px; }
-.cam-stage { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 3 / 4; max-height: 62vh; }
-.cam-stage video, .cam-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cam-stage .mirror { transform: scaleX(-1); }
-.cam-hud { position: absolute; left: 12px; top: 10px; background: rgba(10, 12, 16, 0.7); border-radius: 14px; padding: 6px 14px 8px; text-align: center; }
-.cam-count { font-size: 46px; font-weight: 800; color: #ECEEF2; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.cam-count-l { font-size: 11px; color: #8B93A3; }
-.cam-hint {
-  position: absolute; left: 10px; right: 10px; bottom: 10px; text-align: center;
-  background: rgba(10, 12, 16, 0.75); color: #ECEEF2; border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 600; line-height: 1.35;
-}
-.cam-hint:empty { display: none; }
-.cam-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #ECEEF2; font-size: 14px; line-height: 1.5; pointer-events: none; }
-.cam-status:empty { display: none; }
-.cam-reps { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; min-height: 12px; margin: 10px 0 4px; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 .rep-dot { width: 12px; height: 12px; border-radius: 50%; background: #4CCB8A; }
 .rep-dot.bad { background: #E0A458; }
-.cam-setup { text-align: center; margin: 4px 0 8px; }
-.cam-weight-row label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-dim); margin-bottom: 10px; }
-.cam-weight-row[hidden] { display: none; }
-.cam-weight-row input { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font-family: inherit; font-size: 14px; padding: 10px; color-scheme: dark; }
-.cam-controls { margin-top: 4px; }
-.cam-controls .ghost-btn:disabled { opacity: 0.4; }
-.cam-privacy { text-align: center; margin: 10px 0 0; }
-.cam-cta { margin-top: 8px; border-color: rgba(76, 203, 138, 0.45); color: #4CCB8A; }
+
+
+
+
+
+
+
+
 
 /* 3D exercise demo */
 .ex3d-panel { padding-bottom: 18px; }
@@ -1253,7 +1241,7 @@ html:not([lang="ru"]) .mic-fab { display: none !important; }
 .pl-more { display: block; margin: 4px 0 2px auto; border: 0; background: none; color: var(--accent); font: 600 12.5px/1 inherit; padding: 8px 2px; cursor: pointer; }
 .day-other { width: 100%; margin: 4px 0 12px; }
 
-.cam-voice { margin: 2px 16px 6px; font-size: 12.5px; color: var(--accent); text-align: center; min-height: 1em; }
+
 
 .pl-timer { flex: none; min-width: 40px; height: 36px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--accent); font: 700 13px/1 inherit; font-variant-numeric: tabular-nums; display: grid; place-items: center; cursor: pointer; }
 .pl-timer.prep { color: var(--ink); border-color: var(--ink-faint); font-size: 16px; }

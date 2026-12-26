@@ -187,14 +187,10 @@ function parse(raw) {
   const isQ = QUESTION.test(t) || / (сколько|какой у меня|какая у меня) /.test(t);
 
   if (has(t, / (что ты умеешь|помощь|помоги|команды|что можно сказать|что сказать) /)) return { intent: "help" };
-  if (has(t, / (покажи|как делать|как выполнять|как правильно|что значит|что такое|техника|технику) /) && !has(t, / (камер[а-я]*|проверь|следи) /)) {
+  if (has(t, / (покажи|как делать|как выполнять|как правильно|что значит|что такое|техника|технику) /)) {
     const f = typeof findExercises === "function" ? findExercises(t) : [];
     const hit = f.map((x) => (x.ex && x.ex.id) || x).find((id) => typeof id === "string" && typeof has3D === "function" && has3D(id));
     if (hit) return { intent: "demo3d", ex: hit };
-  }
-  if (has(t, / (камер[а-я]*|считай|посчитай|проверь технику|проверь мою технику|следи за техникой) /)) {
-    const ex = has(t, / отжиман[а-я]* /) ? "pushup" : has(t, / выпад[а-я]* /) ? "lunge" : has(t, / (бицепс[а-я]*|сгибани[а-я]*) /) ? "curl" : has(t, / (звездочк[а-я]*|прыжк[а-я]*|джампинг) /) ? "jacks" : has(t, / планк[а-я]* /) ? "plank" : "squat";
-    return { intent: "camera", ex };
   }
   if (has(t, / (разминк[а-я]*) /)) return { intent: "warmup" };
   if (has(t, / (заминк[а-я]*) /)) return { intent: "cooldown" };
@@ -613,7 +609,6 @@ function act(p) {
       return { text: `${L.rank}, уровень ${L.L}. ${L.xp} очков опыта, до следующего уровня ${L.need - L.into}.` };
     }
     case "demo3d": { closeVoice(true); open3DDemo(p.ex); return { text: null }; }
-    case "camera": { closeVoice(true); openCamera(p.ex); return { text: null }; }
     case "warmup": { closeVoice(true); startGuided("Разминка", warmupSteps()); return { text: null }; }
     case "cooldown": { closeVoice(true); startGuided("Заминка", COOLDOWN); return { text: null }; }
 

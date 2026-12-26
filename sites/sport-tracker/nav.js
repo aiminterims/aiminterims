@@ -2,11 +2,11 @@
 // Every overlay and tab switch gets its own history entry; Back pops it instead of leaving the app.
 
 const NAV_CLOSE = {
-  "route-screen": "#route-close", "gps-screen": "#gps-close", "cam-screen": "#cam-close", "timer-screen": "#timer-close",
+  "route-screen": "#route-close", "gps-screen": "#gps-close", "timer-screen": "#timer-close",
   "voice-backdrop": "#voice-close", "ex3d-backdrop": "#ex3d-close", "exs-backdrop": "#exs-close", "cp-backdrop": "#cp-close",
   "settings-backdrop": "#close-settings", "body-backdrop": "#body-cancel", "lang-menu": null,
 };
-const navEls = () => [...document.querySelectorAll(".settings-backdrop, .gps-screen, .cam-screen, .timer-screen, #lang-menu")].filter((e) => e.id);
+const navEls = () => [...document.querySelectorAll(".settings-backdrop, .gps-screen, .timer-screen, #lang-menu")].filter((e) => e.id);
 const navStack = [];          // overlays in the order they were opened
 let navSkip = 0;              // popstate events we caused ourselves
 let navClosingByBack = null;  // the overlay Back is closing right now
@@ -25,6 +25,7 @@ function closeOverlay(el) {
 }
 
 function onOverlayChange(el) {
+  if (window.__leaving) return;
   const open = isOpen(el), id = el.id;
   if (open) {
     if (!navStack.includes(id)) { navStack.push(id); history.pushState({ ov: id, tab: curTab }, ""); }
@@ -53,6 +54,7 @@ setTab = function (t) {
 };
 
 window.addEventListener("popstate", () => {
+  if (window.__leaving) return;
   if (navSkip > 0) { navSkip--; return; }
   if (document.documentElement.classList.contains("lic-locked")) return;
   const top = navTop();

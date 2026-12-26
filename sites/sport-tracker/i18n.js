@@ -10,7 +10,8 @@ const LANG = (() => {
 const LOCALE = { ru: "ru-RU", en: "en-GB", it: "it-IT" }[LANG];
 const SPEECH_LOCALE = { ru: "ru-RU", en: "en-US", it: "it-IT" }[LANG];
 document.documentElement.lang = LANG;
-function setLang(l) { try { localStorage.setItem("sport.lang", l); } catch (e) {} location.reload(); }
+// reload into the new language; the Back-button layer must not step history at the same moment (that cancelled the reload)
+function setLang(l) { try { localStorage.setItem("sport.lang", l); } catch (e) {} window.__leaving = true; location.reload(); }
 
 const CYR = /[А-Яа-яЁё]/;
 const i18nMiss = new Set();
@@ -172,7 +173,7 @@ function i18nStart() {
   btn.textContent = LANG.toUpperCase();
   menu.querySelectorAll("button").forEach((b) => {
     b.classList.toggle("on", b.dataset.lang === LANG);
-    b.addEventListener("click", () => { menu.hidden = true; if (b.dataset.lang !== LANG) setLang(b.dataset.lang); });
+    b.addEventListener("click", () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); else menu.hidden = true; });
   });
   btn.addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); });
   document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); } });

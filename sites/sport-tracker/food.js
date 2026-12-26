@@ -318,11 +318,18 @@ function quickAdd(f, meal) {
   showToast(`Добавлено: ${f.name}, ${fmtInt(e.kcal)} ккал`, () => { foodLog[k] = foodDay(k).filter((y) => y !== e); if (!foodLog[k].length) delete foodLog[k]; saveFood(); renderFood(); });
 }
 function openFoodAdd(meal) {
-  faMeal = meal || faMeal; faPick = null; faOnline = []; faCat = null; loadFoodsDb();
+  faMeal = meal || faMeal; faPick = null; faOnline = []; faCat = null; loadFoodsDb(); fitFoodSheet();
   document.getElementById("fa-q").value = "";
   document.getElementById("food-backdrop").hidden = false;
   renderFoodAdd();
 }
+// keep the sheet inside the part of the screen the keyboard leaves free
+function fitFoodSheet() {
+  const vv = window.visualViewport, panel = document.querySelector("#food-backdrop .settings-panel");
+  if (panel) panel.style.setProperty("--food-vh", `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+}
+window.visualViewport?.addEventListener("resize", fitFoodSheet);
+window.visualViewport?.addEventListener("scroll", () => { if (!document.getElementById("food-backdrop").hidden) window.scrollTo(0, window.scrollY); });
 function closeFoodAdd() { stopScan(); document.getElementById("food-backdrop").hidden = true; }
 function renderFoodAdd() {
   const seg = document.getElementById("fa-meals"); seg.innerHTML = "";

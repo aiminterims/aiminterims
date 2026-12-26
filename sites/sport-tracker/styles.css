@@ -1528,3 +1528,14 @@ html.lic-locked body { overflow: hidden; }
 .food-goal input::placeholder { color: var(--ink-dim); }
 .food-goals-warn { color: #E8913A; }
 @media (max-width: 360px) { .food-top { grid-template-columns: 100px 1fr; } .food-ring { width: 100px; height: 100px; } .food-ring-mid b { font-size: 22px; } }
+/* add-food sheet sits at the top, so the keyboard never covers it */
+#food-backdrop { align-items: flex-start; }
+#food-backdrop .settings-panel {
+  border-radius: 0 0 24px 24px; border-top: none; border-bottom: 1px solid var(--border);
+  padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
+  max-height: var(--food-vh, 100dvh); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
+}
+#food-backdrop .fa-list { max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#food-backdrop .fa-pick { overflow-y: auto; min-height: 0; }
+#food-backdrop .voice-head h2 { margin-bottom: 10px; }
+#food-backdrop { z-index: 30; }

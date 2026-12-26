@@ -50,11 +50,22 @@ function bmr() {
   return 10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === "f" ? -161 : 5);
 }
 function burnedOn(k) { return bmr() * 1.2 + (typeof dayKcal === "function" ? dayKcal(k) : 0); }
-function foodTargets() {
-  const p = profileDefaults(), kg = kcalWeight().kg;
+// grams per kg of body weight by goal; carbs take the calories that are left
+const MACRO_RULES = { lose: { p: 2, f: 0.8, k: 0.85 }, keep: { p: 1.6, f: 1, k: 1 }, gain: { p: 1.8, f: 1, k: 1.1 } };
+// own numbers (any of kcal, protein, fat, carbs) are kept; the rest is worked out around them
+function autoTargets(own = {}) {
+  const p = profileDefaults(), kg = kcalWeight().kg, rule = MACRO_RULES[p.goal];
   const keep = bmr() * 1.2 + (typeof dayKcal === "function" ? dayKcal(keyOf(new Date())) : 0);
-  const kcal = p.goal === "gain" ? keep * 1.1 : p.goal === "lose" ? keep * 0.85 : keep;
-  return { kcal: r0(kcal), p: r0(kg * (p.goal === "keep" ? 1.6 : 2)), goal: p.goal };
+  const kcal = own.kcal || keep * rule.k;
+  const pr = own.p || kg * rule.p;
+  let fat = own.f || Math.max(kg * rule.f, (kcal * 0.2) / 9);
+  let carb = own.c || (kcal - pr * 4 - fat * 9) / 4;
+  if (!own.c && carb < 50) { if (!own.f) fat = Math.max(30, fat - (50 - carb) * 4 / 9); carb = Math.max(50, (kcal - pr * 4 - fat * 9) / 4); }
+  return { kcal: r0(kcal), p: r0(pr), f: r0(fat), c: r0(carb), goal: p.goal, rule };
+}
+function foodTargets() {
+  const own = foodProf.custom || {};
+  return { ...autoTargets(own), own };
 }
 const GOALS_FOOD = { lose: "Снижение веса", keep: "Поддержание", gain: "Набор массы" };
 
@@ -67,21 +78,7 @@ function renderFoodCard() {
   const head = h("div", "panel-head");
   head.append(h("span", "panel-title", "Сегодня"), h("span", "panel-meta", GOALS_FOOD[tg.goal]));
   c.appendChild(head);
-  const big = h("div", "food-big");
-  const v = h("b", "", fmtInt(t.kcal)); v.setAttribute("translate", "no");
-  big.append(v, h("span", "", `из ${fmtInt(tg.kcal)} ккал`));
-  c.appendChild(big);
-  const bar = h("div", "food-bar"); const fill = h("i", ""); fill.style.width = `${Math.min(100, (t.kcal / tg.kcal) * 100)}%`;
-  if (t.kcal > tg.kcal * 1.05) fill.classList.add("over");
-  bar.appendChild(fill); c.appendChild(bar);
-  const macros = h("div", "food-macros");
-  [["Белки", t.p, tg.p], ["Жиры", t.f, null], ["Углеводы", t.c, null]].forEach(([n, x, goal]) => {
-    const m = h("div", "food-macro");
-    const val = h("b", "", goal ? `${r0(x)} / ${goal} г` : `${r0(x)} г`);
-    m.append(val, h("span", "", n));
-    macros.appendChild(m);
-  });
-  c.appendChild(macros);
+  c.appendChild(foodTop(t, tg));
   const bal = r0(t.kcal - burned);
   c.appendChild(h("div", "food-balance-line", `Потрачено ≈ ${fmtInt(burned)} ккал · баланс ${bal > 0 ? "+" : bal < 0 ? "−" : ""}${fmtInt(Math.abs(bal))} ккал`));
   // meals
@@ -123,6 +120,48 @@ function renderFoodCard() {
     });
     c.appendChild(box);
   });
+}
+
+// status of a value against its target: under, on target (±10%), over
+function goalState(x, goal) {
+  const pct = goal ? (x / goal) * 100 : 0;
+  return { pct: Math.round(pct), st: pct > 110 ? "over" : pct >= 90 ? "ok" : "under" };
+}
+const MACRO_COL = { p: "#6C9BF2", f: "#E3B341", c: "#4FB286" };
+function foodTop(t, tg) {
+  const wrap = h("div", "food-top");
+  // calories: a ring with the number inside
+  const ks = goalState(t.kcal, tg.kcal);
+  const ring = h("div", "food-ring " + ks.st);
+  const R = 46, L = 2 * Math.PI * R, frac = Math.min(1, t.kcal / tg.kcal), over = Math.min(1, Math.max(0, t.kcal / tg.kcal - 1));
+  const svg = el("svg", { viewBox: "0 0 108 108", "aria-hidden": "true" });
+  svg.appendChild(el("circle", { cx: 54, cy: 54, r: R, fill: "none", stroke: "var(--surface-2)", "stroke-width": 9 }));
+  svg.appendChild(el("circle", { cx: 54, cy: 54, r: R, fill: "none", class: "ring-fill", "stroke-width": 9, "stroke-linecap": "round", "stroke-dasharray": `${L * frac} ${L}`, transform: "rotate(-90 54 54)" }));
+  if (over > 0) svg.appendChild(el("circle", { cx: 54, cy: 54, r: R, fill: "none", stroke: "#E8913A", "stroke-width": 9, "stroke-linecap": "round", "stroke-dasharray": `${L * over} ${L}`, transform: "rotate(-90 54 54)" }));
+  ring.appendChild(svg);
+  const mid = h("div", "food-ring-mid");
+  const kv = h("b", "", fmtInt(t.kcal)); kv.setAttribute("translate", "no");
+  mid.append(kv, h("span", "", `из ${fmtInt(tg.kcal)} ккал`), h("em", "", `${ks.pct}%`));
+  ring.appendChild(mid);
+  wrap.appendChild(ring);
+  // protein, fat, carbs: a bar each, with the target mark and the state in words
+  const rows = h("div", "food-mrows");
+  [["p", "Белки", t.p, tg.p], ["f", "Жиры", t.f, tg.f], ["c", "Углеводы", t.c, tg.c]].forEach(([key, n, x, goal]) => {
+    const g = goalState(x, goal), left = r0(goal - x);
+    const row = h("div", "food-mrow " + g.st);
+    const top = h("div", "food-mrow-top");
+    top.append(h("span", "food-mname", n), h("span", "food-mval", `${r0(x)} / ${goal} г`));
+    const bar = h("div", "food-mbar"); const fill = h("i", "");
+    fill.style.width = `${Math.min(100, (x / goal) * 100 / 1.3)}%`; fill.style.background = MACRO_COL[key];
+    const mark = h("u", ""); mark.style.left = `${100 / 1.3}%`;
+    bar.append(fill, mark);
+    const st = h("div", "food-mstate");
+    st.append(h("b", "", `${g.pct}%`), h("span", "", g.st === "ok" ? "в норме" : g.st === "over" ? `больше на ${r0(x - goal)} г` : `ещё ${left} г`));
+    row.append(top, bar, st);
+    rows.appendChild(row);
+  });
+  wrap.appendChild(rows);
+  return wrap;
 }
 
 // bars for 14 days: eaten vs spent, the balance printed for today
@@ -179,6 +218,32 @@ function renderFoodProfile() {
   };
   segRow("Пол", [["m", "Мужской"], ["f", "Женский"]], p.sex, (v) => { foodProf.sex = v; });
   segRow("Цель", Object.entries(GOALS_FOOD), p.goal, (v) => { foodProf.goal = v; });
+  // daily targets: the calculation as a placeholder, the person's own number over it
+  const cu = foodProf.custom || {}, tg = foodTargets(), auto = { ...tg };
+  const gh = h("div", "food-goals-head");
+  gh.append(h("span", "field-label", "Цели на день"));
+  if (Object.values(cu).some(Boolean)) {
+    const reset = h("button", "food-reset", "Вернуть расчёт"); reset.type = "button";
+    reset.addEventListener("click", () => { foodProf.custom = {}; saveFoodProf(); renderFood(); });
+    gh.appendChild(reset);
+  }
+  c.appendChild(gh);
+  const gg = h("div", "food-goals");
+  [["kcal", "Калории, ккал", auto.kcal], ["p", "Белки, г", auto.p], ["f", "Жиры, г", auto.f], ["c", "Углеводы, г", auto.c]].forEach(([key, label, a]) => {
+    const l = h("label", "food-goal" + (cu[key] ? " own" : ""));
+    const top = h("span", "food-goal-l"); top.append(h("span", "", label), h("em", "", cu[key] ? "своя" : "авто"));
+    const inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = "0";
+    inp.placeholder = String(a); inp.value = cu[key] || "";
+    inp.addEventListener("change", () => { const v = Math.round(Number(inp.value)); foodProf.custom = { ...(foodProf.custom || {}), [key]: v > 0 ? v : null }; saveFoodProf(); renderFood(); });
+    l.append(top, inp); gg.appendChild(l);
+  });
+  c.appendChild(gg);
+  const sum = r0(tg.p * 4 + tg.f * 9 + tg.c * 4);
+  const gh2 = h("div", "hint food-goals-hint");
+  const r = auto.rule;
+  gh2.appendChild(h("span", "", `Расчёт: белки ${fmt1(r.p)} г на кг веса, жиры ${fmt1(r.f)} г на кг, углеводы — остаток калорий.`));
+  if (Math.abs(sum - tg.kcal) > tg.kcal * 0.1) { gh2.append(" "); gh2.appendChild(h("span", "food-goals-warn", `Белки, жиры и углеводы дают ${fmtInt(sum)} ккал, а цель ${fmtInt(tg.kcal)} ккал.`)); }
+  c.appendChild(gh2);
   const w = kcalWeight();
   const hint = h("div", "hint");
   [w.known ? `Вес ${fmt1(w.kg)} кг из «Замеров».` : "Вес 75 кг: запишите свой в «Замерах».", "Расход = обмен × 1.2 + тренировки.", "Это ориентир, не медицинский расчёт."]

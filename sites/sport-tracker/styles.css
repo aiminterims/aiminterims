@@ -1423,9 +1423,19 @@ html.lic-locked body { overflow: hidden; }
 .year-goal-h { font-size: 13px; font-weight: 600; color: var(--ink-dim); margin-bottom: 8px; }
 .state-sub { margin-top: 14px; }
 
-/* muscle map on the photo: the tint layer recolours the skin (relief stays), the zone layer adds a light wash and takes taps */
-.mus-tint { mix-blend-mode: color; pointer-events: none; fill: #7A7F8C; opacity: 0.95; }
+/* muscle map on the photo: the tint layer recolours the skin (relief stays visible), the zone layer adds a solid wash,
+   an outline and takes taps; every muscle is its own zone */
+.mus-tint { mix-blend-mode: color; pointer-events: none; fill: #7A7F8C; }
 .mus-tint.l1 { fill: #3DA874; } .mus-tint.l2 { fill: #E8913A; } .mus-tint.l3 { fill: #D9473F; }
-.mus { fill: #4A4F5C; fill-opacity: 0.12; stroke: none; cursor: pointer; transition: fill 0.3s ease; }
-.mus.l1 { fill: #3DA874; fill-opacity: 0.22; } .mus.l2 { fill: #E8913A; fill-opacity: 0.26; } .mus.l3 { fill: #D9473F; fill-opacity: 0.3; }
-.mus.sel { stroke: #8FB3F7; stroke-width: 3; stroke-opacity: 1; }
+.mus { fill: #4A4F5C; fill-opacity: 0.35; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1.4; stroke-linejoin: round; cursor: pointer; }
+.mus.l1 { fill: #3DA874; fill-opacity: 0.5; } .mus.l2 { fill: #E8913A; fill-opacity: 0.55; } .mus.l3 { fill: #D9473F; fill-opacity: 0.6; }
+.mus.sel { stroke: #FFFFFF; stroke-width: 3.5; fill-opacity: 0.75; }
+.muscle-tap { text-align: center; margin: -2px 0 8px; }
+.mz-screen { gap: 0; }
+.mz-seg { flex: 1; margin: 0; }
+.mz-map { width: 100%; max-width: 520px; height: auto; max-height: 68vh; display: block; margin: 4px auto 10px; border-radius: 16px; }
+.mz-map .mus { stroke-width: 1.2; }
+.mus-label { pointer-events: none; }
+.mus-label rect { fill: rgba(12, 14, 19, 0.78); }
+.mus-label text { fill: #fff; font-size: 17px; font-weight: 600; }
+.mz-info { text-align: center; font-size: 14px; color: var(--ink); min-height: 40px; margin: 6px 0 0; line-height: 1.4; }

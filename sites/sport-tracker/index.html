@@ -153,6 +153,7 @@
       <figure><svg id="map-back" viewBox="0 0 504 921" role="img" aria-label="Мышцы сзади"></svg><figcaption>Сзади</figcaption></figure>
     </div>
     <div class="muscle-legend"><span><i class="l0"></i>нет</span><span><i class="l1"></i>слегка</span><span><i class="l2"></i>средне</span><span><i class="l3"></i>сильно</span></div>
+    <div class="hint muscle-tap">Нажмите на фигуру — откроется крупно, с названиями мышц</div>
     <div class="muscle-info" id="muscle-info"></div>
     <div class="muscle-stale" id="muscle-stale"></div>
   </section>
@@ -348,6 +349,16 @@
     <div class="field-label">Например</div>
     <div class="chips voice-examples" id="voice-examples"></div>
   </div>
+</div>
+
+<div class="gps-screen mz-screen" id="muscle-zoom" hidden>
+  <div class="gps-top">
+    <div class="seg mz-seg" id="mz-seg"><button type="button" data-s="front" class="on">Спереди</button><button type="button" data-s="back">Сзади</button></div>
+    <button type="button" class="icon-btn gps-close" id="mz-close" aria-label="Закрыть">✕</button>
+  </div>
+  <svg id="mz-map" class="mz-map" role="img" aria-label="Мышцы крупно"></svg>
+  <div class="muscle-legend"><span><i class="l0"></i>нет</span><span><i class="l1"></i>слегка</span><span><i class="l2"></i>средне</span><span><i class="l3"></i>сильно</span></div>
+  <p class="mz-info" id="mz-info">Нажмите на мышцу, чтобы увидеть нагрузку</p>
 </div>
 
 <div class="toast" id="toast" hidden>

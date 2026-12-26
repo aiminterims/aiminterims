@@ -2,7 +2,7 @@
 // Every overlay and tab switch gets its own history entry; Back pops it instead of leaving the app.
 
 const NAV_CLOSE = {
-  "route-screen": "#route-close", "gps-screen": "#gps-close", "timer-screen": "#timer-close",
+  "route-screen": "#route-close", "muscle-zoom": "#mz-close", "gps-screen": "#gps-close", "timer-screen": "#timer-close",
   "voice-backdrop": "#voice-close", "ex3d-backdrop": "#ex3d-close", "exs-backdrop": "#exs-close", "cp-backdrop": "#cp-close",
   "settings-backdrop": "#close-settings", "body-backdrop": "#body-cancel", "lang-menu": null,
 };

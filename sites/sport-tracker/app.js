@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "52";
+const APP_VER = "53";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -1002,8 +1002,38 @@ document.getElementById("muscle-seg").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   muscleDays = Number(b.dataset.days); renderMuscles();
 });
+// tapping a small figure opens it large, with muscle names; tapping a muscle there shows its load
+let mzSide = "front", mzName = null;
+function muscleLevels() {
+  const st = muscleStats(muscleDays), lv = {};
+  Object.keys(MUSCLES).forEach((id) => { lv[id] = levelOf(st.sum[id], muscleDays); });
+  return { st, lv };
+}
+function renderMuscleZoom() {
+  const { st, lv } = muscleLevels();
+  drawPhotoMap("mz-map", mzSide, lv, muscleSel, { labels: true });
+  document.querySelectorAll("#mz-seg button").forEach((b) => b.classList.toggle("on", b.dataset.s === mzSide));
+  const info = document.getElementById("mz-info");
+  if (!muscleSel) { info.textContent = "Нажмите на мышцу, чтобы увидеть нагрузку"; return; }
+  const n = st.sessions[muscleSel] || 0, l = st.last[muscleSel];
+  const lvName = ["не нагружалась", "слегка", "средне", "сильно"][lv[muscleSel] || 0];
+  info.textContent = `${mzName && mzName !== MUSCLES[muscleSel] ? `${mzName} · ` : ""}${MUSCLES[muscleSel]}: ${lvName} — ${n ? `${n} ${plural(n, ["тренировка", "тренировки", "тренировок"])} за ${muscleDays} дней` : `${muscleDays} дней без нагрузки`}${l ? `, последний раз ${l === todayKey ? "сегодня" : shortDate(l)}` : ""}`;
+}
+function openMuscleZoom(side, m) {
+  mzSide = side; muscleSel = m ? m.dataset.m : null; mzName = m ? m.dataset.n : null;
+  document.getElementById("muscle-zoom").hidden = false;
+  renderMuscleZoom();
+}
+document.getElementById("mz-map").addEventListener("click", (e) => {
+  const m = e.target.closest(".mus");
+  if (m && muscleSel === m.dataset.m && mzName === m.dataset.n) { muscleSel = null; mzName = null; }
+  else { muscleSel = m ? m.dataset.m : null; mzName = m ? m.dataset.n : null; }
+  renderMuscleZoom(); renderMuscles();
+});
+document.getElementById("mz-seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { mzSide = b.dataset.s; renderMuscleZoom(); } });
+document.getElementById("mz-close").addEventListener("click", () => { document.getElementById("muscle-zoom").hidden = true; });
 ["map-front", "map-back"].forEach((id) => document.getElementById(id).addEventListener("click", (e) => {
-  const m = e.target.closest(".mus"); muscleSel = m ? (muscleSel === m.dataset.m ? null : m.dataset.m) : null; renderMuscles();
+  openMuscleZoom(id === "map-front" ? "front" : "back", e.target.closest(".mus")); renderMuscles();
   try { if (!muscleSel) exGroup = "all"; renderExercises(); } catch {}
 }));
 

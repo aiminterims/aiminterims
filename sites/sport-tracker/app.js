@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "74";
+const APP_VER = "75";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -442,80 +442,123 @@ function roundRect(ctx, x, y, w, h, r) {
 async function makeStory() {
   if (document.fonts?.ready) await document.fonts.ready;
   if (!logoImg.complete) await new Promise((r) => { logoImg.onload = logoImg.onerror = r; });
+  const T = typeof tr === "function" ? tr : (s) => s;
   const W = 1080, H = 1920, F = 'Inter, -apple-system, Roboto, "Segoe UI", sans-serif';
+  const INK = "#ECEEF2", DIM = "#8B93A3", FAINT = "#5B6373", CARD = "#181C25", BLUE = "#5B8DEF", GREEN = "#3DA874", RED = "#E05A4E", ORANGE = "#E8913A";
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const x = c.getContext("2d");
-  x.fillStyle = "#10131A"; x.fillRect(0, 0, W, H);
+  const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#151A24"); bg.addColorStop(1, "#0D1016");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  const text = (s, X, Y, size, color, weight = 600, align = "left") => { x.font = `${weight} ${size}px ${F}`; x.fillStyle = color; x.textAlign = align; x.textBaseline = "alphabetic"; x.fillText(s, X, Y); };
 
-  // logo + name
-  x.save(); roundRect(x, 72, 110, 112, 112, 28); x.clip(); x.drawImage(logoImg, 72, 110, 112, 112); x.restore();
-  x.fillStyle = "#ECEEF2"; x.font = `700 58px ${F}`; x.textBaseline = "middle";
-  x.fillText("Sport Angels", 212, 168);
+  // big logo and app name
+  const L = 200, lx = (W - L) / 2, ly = 70;
+  x.save(); x.shadowColor = "rgba(91,141,239,0.35)"; x.shadowBlur = 50; roundRect(x, lx, ly, L, L, 48); x.fillStyle = "#10131A"; x.fill(); x.restore();
+  x.save(); roundRect(x, lx, ly, L, L, 48); x.clip(); x.drawImage(logoImg, lx, ly, L, L); x.restore();
+  text("Sport Angels", W / 2, 375, 104, INK, 800, "center");
 
-  // month title + subtitle
+  // month and workout count
+  const prefix = key(viewYear, viewMonth, 1).slice(0, 8);
   const total = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
-  let cnt = 0;
-  for (let d = 1; d <= total; d++) if (done[key(viewYear, viewMonth, d)]) cnt++;
+  const monthKeys = Array.from({ length: total }, (_, i) => key(viewYear, viewMonth, i + 1));
+  const trained = (k) => (typeof hadWorkout === "function" ? hadWorkout(k) : !!done[k]);
+  const cnt = monthKeys.filter(trained).length;
   const title = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1)).replace(/\s*г\.?$/, "");
-  x.textBaseline = "alphabetic";
-  x.font = `700 92px ${F}`; x.fillStyle = "#ECEEF2";
-  x.fillText(title.charAt(0).toUpperCase() + title.slice(1), 72, 380);
-  x.font = `500 40px ${F}`; x.fillStyle = "#8B93A3";
-  x.fillText(`${cnt} ${plural(cnt, ["тренировка", "тренировки", "тренировок"])} из ${monthlyGoal}`, 72, 446);
+  text(title.charAt(0).toUpperCase() + title.slice(1), W / 2, 462, 56, INK, 700, "center");
+  text(`${cnt} ${T(plural(cnt, ["тренировка", "тренировки", "тренировок"]))} ${T("из")} ${monthlyGoal}`, W / 2, 512, 34, DIM, 500, "center");
 
-  // calendar grid
-  const cell = 120, gap = 16, left = (W - (7 * cell + 6 * gap)) / 2, top0 = 560;
-  x.font = `600 34px ${F}`; x.textAlign = "center";
-  DOW.forEach((d, i) => { x.fillStyle = i >= 5 ? "#8B93A3" : "#5B6373"; x.fillText(d, left + i * (cell + gap) + cell / 2, top0); });
-  const gridTop = top0 + 40;
+  // calendar
+  const cell = 84, gap = 12, left = (W - (7 * cell + 6 * gap)) / 2, top0 = 580;
+  x.textAlign = "center";
+  DOW.forEach((d, i) => text(T(d), left + i * (cell + gap) + cell / 2, top0, 28, i >= 5 ? DIM : FAINT, 600, "center"));
+  const gridTop = top0 + 26;
   let rows = 0;
   for (let d = 1; d <= total; d++) {
     const idx = firstDow + d - 1, col = idx % 7, row = Math.floor(idx / 7);
     rows = row + 1;
     const cx = left + col * (cell + gap), cy = gridTop + row * (cell + gap);
-    const k = key(viewYear, viewMonth, d), isDone = !!done[k], weekend = col >= 5;
-    const isToday = k === todayKey;
-    if (weekend) roundRect(x, cx + 4, cy + 4, cell - 8, cell - 8, 30);
-    else { x.beginPath(); x.arc(cx + cell / 2, cy + cell / 2, cell / 2 - 4, 0, Math.PI * 2); }
+    const k = key(viewYear, viewMonth, d), isDone = trained(k), weekend = col >= 5;
+    if (weekend) roundRect(x, cx + 3, cy + 3, cell - 6, cell - 6, 22);
+    else { x.beginPath(); x.arc(cx + cell / 2, cy + cell / 2, cell / 2 - 3, 0, Math.PI * 2); }
     if (isDone) {
-      x.fillStyle = details[k]?.type ? (TYPE_BY_ID[details[k].type]?.color || "#3DA874") : "#3DA874";
-      x.fill();
-      x.strokeStyle = "#0E1510"; x.lineWidth = 9; x.lineCap = "round"; x.lineJoin = "round";
-      x.beginPath();
-      x.moveTo(cx + cell * 0.32, cy + cell * 0.52); x.lineTo(cx + cell * 0.45, cy + cell * 0.64); x.lineTo(cx + cell * 0.68, cy + cell * 0.38);
-      x.stroke();
+      x.fillStyle = details[k]?.type ? (TYPE_BY_ID[details[k].type]?.color || GREEN) : GREEN; x.fill();
+      x.strokeStyle = "#0E1510"; x.lineWidth = 7; x.lineCap = "round"; x.lineJoin = "round";
+      x.beginPath(); x.moveTo(cx + cell * 0.32, cy + cell * 0.52); x.lineTo(cx + cell * 0.45, cy + cell * 0.64); x.lineTo(cx + cell * 0.68, cy + cell * 0.38); x.stroke();
     } else {
       x.fillStyle = weekend ? "#232834" : "#1A1E27"; x.fill();
-      x.strokeStyle = "#2B3140"; x.lineWidth = 3; x.stroke();
-      x.fillStyle = "#8B93A3"; x.font = `600 40px ${F}`; x.textBaseline = "middle";
-      x.fillText(String(d), cx + cell / 2, cy + cell / 2 + 2);
-      x.textBaseline = "alphabetic";
+      x.strokeStyle = "#2B3140"; x.lineWidth = 2; x.stroke();
+      x.font = `600 30px ${F}`; x.fillStyle = DIM; x.textBaseline = "middle"; x.textAlign = "center"; x.fillText(String(d), cx + cell / 2, cy + cell / 2 + 1);
     }
-    if (isToday) {
-      x.strokeStyle = "#5B8DEF"; x.lineWidth = 6;
-      if (weekend) roundRect(x, cx - 2, cy - 2, cell + 4, cell + 4, 34);
-      else { x.beginPath(); x.arc(cx + cell / 2, cy + cell / 2, cell / 2 + 1, 0, Math.PI * 2); }
+    if (k === todayKey) {
+      x.strokeStyle = BLUE; x.lineWidth = 5;
+      if (weekend) roundRect(x, cx - 2, cy - 2, cell + 4, cell + 4, 26); else { x.beginPath(); x.arc(cx + cell / 2, cy + cell / 2, cell / 2 + 1, 0, Math.PI * 2); }
       x.stroke();
     }
   }
 
-  // stats row
-  const statsY = gridTop + rows * (cell + gap) + 110;
-  const pct = Math.round((cnt / monthlyGoal) * 100);
-  const run = longestRun(doneKeys().filter((k) => k.startsWith(key(viewYear, viewMonth, 1).slice(0, 8))));
-  const stats = [[String(cnt), plural(cnt, ["тренировка", "тренировки", "тренировок"])], [`${pct}%`, "цели месяца"], [String(run), "дней подряд"]];
-  stats.forEach(([v, l], i) => {
-    const sx = left + (i + 0.5) * ((W - 2 * left) / 3);
-    x.fillStyle = i === 1 ? "#5B8DEF" : "#ECEEF2"; x.font = `700 84px ${F}`;
-    x.fillText(v, sx, statsY);
-    x.fillStyle = "#8B93A3"; x.font = `500 32px ${F}`;
-    x.fillText(l, sx, statsY + 52);
-  });
+  // four chart cards
+  const cy0 = gridTop + rows * (cell + gap) + 30, cardW = (W - 72 * 2 - 24) / 2, cardH = (1800 - cy0 - 24) / 2;
+  const card = (i, j, label) => {
+    const X = 72 + j * (cardW + 24), Y = cy0 + i * (cardH + 24);
+    roundRect(x, X, Y, cardW, cardH, 32); x.fillStyle = CARD; x.fill();
+    text(T(label), X + 32, Y + 56, 30, DIM, 600);
+    return { X, Y };
+  };
+  const now = new Date(); now.setHours(12, 0, 0, 0);
+  const monthEnd = new Date(viewYear, viewMonth + 1, 0, 12); const end = monthEnd < now ? monthEnd : now;
 
-  x.fillStyle = "#5B6373"; x.font = `500 30px ${F}`;
-  x.fillText("AF · Sport Angels", W / 2, H - 90);
+  // 1) workouts per week, last 8 weeks
+  { const { X, Y } = card(0, 0, "Тренировки по неделям");
+    const weeks = [];
+    const mon = new Date(end); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    for (let w = 7; w >= 0; w--) { const s0 = new Date(mon); s0.setDate(s0.getDate() - w * 7); let n = 0; for (let j = 0; j < 7; j++) { const d = new Date(s0); d.setDate(s0.getDate() + j); if (d <= end && trained(keyOf(d))) n++; } weeks.push(n); }
+    const avg = weeks.reduce((a, b) => a + b, 0) / weeks.length;
+    text(fmt1(Math.round(avg * 10) / 10), X + 32, Y + 136, 64, INK, 800); text(T("в неделю"), X + 32 + x.measureText(fmt1(Math.round(avg * 10) / 10)).width + 14, Y + 136, 28, DIM, 500);
+    const bx = X + 32, by = Y + cardH - 36, bw = (cardW - 64) / 8, mx = Math.max(3, ...weeks), bh = cardH - 250;
+    weeks.forEach((n, i) => { const hh = Math.max(6, (n / mx) * bh); roundRect(x, bx + i * bw + bw * 0.15, by - hh, bw * 0.7, hh, 10); x.fillStyle = i === 7 ? BLUE : "#3A4760"; x.fill(); if (n) text(String(n), bx + i * bw + bw / 2, by - hh - 10, 24, i === 7 ? INK : DIM, 700, "center"); });
+  }
+  // 2) workout calories this month, by week
+  { const { X, Y } = card(0, 1, "Калории тренировок");
+    const kc = monthKeys.map((k) => (typeof dayKcal === "function" ? dayKcal(k) : 0));
+    const sum = kc.reduce((a, b) => a + b, 0);
+    text(fmtInt(sum), X + 32, Y + 136, 64, INK, 800); text(T("ккал"), X + 32 + x.measureText(fmtInt(sum)).width + 14, Y + 136, 28, DIM, 500);
+    const bx = X + 32, by = Y + cardH - 40, bw = (cardW - 64) / total, mx = Math.max(200, ...kc), bh = cardH - 200;
+    kc.forEach((v, i) => { if (!v) return; const hh = Math.max(6, (v / mx) * bh); roundRect(x, bx + i * bw + bw * 0.12, by - hh, bw * 0.76, hh, Math.min(6, bw * 0.3)); x.fillStyle = ORANGE; x.fill(); });
+    x.fillStyle = "#2B3140"; x.fillRect(bx, by, cardW - 64, 2);
+  }
+  // nutrition numbers for the month (days with food only)
+  const foodOn = typeof foodTotals === "function";
+  const fk = foodOn ? monthKeys.filter((k) => foodDay(k).length && k <= keyOf(now)) : [];
+  // 3) nutrition: average calories against the target, as a ring
+  { const { X, Y } = card(1, 0, "Питание к цели");
+    const R = cardH * 0.2, rx = X + cardW / 2, ry = Y + cardH / 2 + 8;
+    x.lineWidth = 20; x.lineCap = "round";
+    x.beginPath(); x.arc(rx, ry, R, 0, Math.PI * 2); x.strokeStyle = "#262B36"; x.stroke();
+    if (fk.length) {
+      const avg = fk.reduce((a, k) => a + foodTotals(k).kcal, 0) / fk.length, goal = foodTargets().kcal, pct = Math.round((avg / goal) * 100);
+      const col = pct > 110 ? ORANGE : pct >= 90 ? GREEN : BLUE;
+      x.beginPath(); x.arc(rx, ry, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pct / 100)); x.strokeStyle = col; x.stroke();
+      text(`${pct}%`, rx, ry + 15, 44, INK, 800, "center");
+      text(`${fmtInt(avg)} / ${fmtInt(goal)} ${T("ккал")}`, rx, Y + cardH - 26, 26, DIM, 500, "center");
+    } else text("—", rx, ry + 18, 60, FAINT, 800, "center");
+  }
+  // 4) calorie result for the month: deficit or surplus, a bar per day
+  { const { X, Y } = card(1, 1, "Итог калорий");
+    if (fk.length && typeof energyDay === "function") {
+      const bals = monthKeys.map((k) => (fk.includes(k) ? energyDay(k).bal : null));
+      const sum = bals.reduce((a, b) => a + (b || 0), 0), col = sum > 0 ? RED : GREEN;
+      const sign = `${sum > 0 ? "+" : sum < 0 ? "−" : ""}${fmtInt(Math.abs(sum))}`;
+      text(sign, X + 32, Y + 136, 60, col, 800);
+      text(T(sum < 0 ? "дефицит" : "профицит"), X + 32, Y + 176, 26, DIM, 500);
+      const bx = X + 32, mid = Y + cardH - 110, bw = (cardW - 64) / total, ext = Math.max(300, ...bals.filter((b) => b != null).map(Math.abs)), half = 80;
+      x.fillStyle = "#3A4150"; x.fillRect(bx, mid, cardW - 64, 2);
+      bals.forEach((v, i) => { if (v == null) return; const hh = Math.max(4, (Math.abs(v) / ext) * half); x.fillStyle = v > 0 ? RED : GREEN; roundRect(x, bx + i * bw + bw * 0.12, v > 0 ? mid - hh : mid + 2, bw * 0.76, hh, Math.min(5, bw * 0.3)); x.fill(); });
+    } else { text("—", X + 32, Y + 136, 60, FAINT, 800); text(T("питание не записано"), X + 32, Y + 180, 26, DIM, 500); }
+  }
+
+  text("AF · Sport Angels", W / 2, H - 62, 30, FAINT, 600, "center");
   return new Promise((res) => c.toBlob(res, "image/png"));
 }
 document.getElementById("open-share").addEventListener("click", async () => {

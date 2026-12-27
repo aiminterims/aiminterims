@@ -62,5 +62,12 @@
         }
       ]
     }
+  ],
+  "id": "./index.html",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://aiminterims.github.io/aiminterims/sites/sport-tracker/manifest.json"
+    }
   ]
 }

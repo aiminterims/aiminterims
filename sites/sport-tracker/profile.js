@@ -6,8 +6,12 @@ const hasName = () => !!(cleanName(who.first) && cleanName(who.last));
 function saveWho(first, last) {
   who = { ...who, first: cleanName(first), last: cleanName(last) };
   localStorage.setItem(LS_WHO, JSON.stringify(who));
+  showWhoName();
 }
+const fullName = () => [cleanName(who.first), cleanName(who.last)].filter(Boolean).join(" ");
+function showWhoName() { const el2 = document.getElementById("wm-user"); el2.textContent = fullName(); el2.hidden = !fullName(); }
 function syncWhoSettings() {
+  showWhoName();
   document.getElementById("who-first").value = who.first || "";
   document.getElementById("who-last").value = who.last || "";
 }

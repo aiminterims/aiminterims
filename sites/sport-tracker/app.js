@@ -30,7 +30,7 @@ let viewMonth = today.getMonth(); // 0-based
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const keyOf = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const todayKey = keyOf(today);
-const APP_VER = "76";
+const APP_VER = "77";
 // an installed app can stay open in the background past midnight: then "today" is stale, so reload on the new day
 function checkDayRollover() {
   if (keyOf(new Date()) === todayKey) return;
@@ -457,6 +457,13 @@ async function makeStory() {
   x.save(); x.shadowColor = "rgba(91,141,239,0.35)"; x.shadowBlur = 50; roundRect(x, lx, ly, L, L, 48); x.fillStyle = "#10131A"; x.fill(); x.restore();
   x.save(); roundRect(x, lx, ly, L, L, 48); x.clip(); x.drawImage(logoImg, lx, ly, L, L); x.restore();
   text("Sport Angels", W / 2, 375, 104, INK, 800, "center");
+  // the athlete's name under the app name
+  const who0 = (() => { try { const u = JSON.parse(localStorage.getItem("sport.user") || "{}"); return [u.first, u.last].filter(Boolean).join(" "); } catch { return ""; } })();
+  const nameShift = who0 ? 64 : 0;
+  if (who0) {
+    let fs = 52; x.font = `700 ${fs}px ${F}`; while (x.measureText(who0).width > W - 160 && fs > 30) { fs -= 2; x.font = `700 ${fs}px ${F}`; }
+    text(who0, W / 2, 448, fs, BLUE, 700, "center");
+  }
 
   // month and workout count
   const prefix = key(viewYear, viewMonth, 1).slice(0, 8);
@@ -466,11 +473,11 @@ async function makeStory() {
   const trained = (k) => (typeof hadWorkout === "function" ? hadWorkout(k) : !!done[k]);
   const cnt = monthKeys.filter(trained).length;
   const title = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" }).format(new Date(viewYear, viewMonth, 1)).replace(/\s*г\.?$/, "");
-  text(title.charAt(0).toUpperCase() + title.slice(1), W / 2, 462, 56, INK, 700, "center");
-  text(`${cnt} ${T(plural(cnt, ["тренировка", "тренировки", "тренировок"]))} ${T("из")} ${monthlyGoal}`, W / 2, 512, 34, DIM, 500, "center");
+  text(title.charAt(0).toUpperCase() + title.slice(1), W / 2, 462 + nameShift, 56, INK, 700, "center");
+  text(`${cnt} ${T(plural(cnt, ["тренировка", "тренировки", "тренировок"]))} ${T("из")} ${monthlyGoal}`, W / 2, 512 + nameShift, 34, DIM, 500, "center");
 
   // calendar
-  const cell = 84, gap = 12, left = (W - (7 * cell + 6 * gap)) / 2, top0 = 580;
+  const cell = who0 ? 80 : 84, gap = who0 ? 10 : 12, left = (W - (7 * cell + 6 * gap)) / 2, top0 = 580 + nameShift;
   x.textAlign = "center";
   DOW.forEach((d, i) => text(T(d), left + i * (cell + gap) + cell / 2, top0, 28, i >= 5 ? DIM : FAINT, 600, "center"));
   const gridTop = top0 + 26;

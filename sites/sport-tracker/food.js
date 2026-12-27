@@ -462,10 +462,101 @@ function renderFoodStats(id = "food-stats") {
   c.appendChild(box);
 }
 
+// ---------- energy result: eaten − (everyday life + workouts), deficit or surplus ----------
+const ENERGY_PERIODS = [["1", "День"], ["3", "3 дня"], ["7", "Неделя"], ["30", "Месяц"], ["365", "Год"]];
+let energyPeriod = localStorage.getItem("sport.energyPeriod") || "7";
+const KCAL_PER_KG_FAT = 7700;
+const signed = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${fmtInt(Math.abs(x))}`;
+function energyDay(k) {
+  const eaten = foodTotals(k).kcal, base = bmr() * 1.2, work = typeof dayKcal === "function" ? dayKcal(k) : 0;
+  return { k, eaten, base, work, out: base + work, bal: eaten - base - work, has: foodDay(k).length > 0 };
+}
+function renderAllEnergy() { renderEnergy("energy-dash"); renderEnergy("energy-food"); }
+function renderEnergy(id) {
+  const c = document.getElementById(id);
+  if (!c) return;
+  c.innerHTML = "";
+  const head = h("div", "panel-head"); head.appendChild(h("span", "panel-title", "Итог калорий")); c.appendChild(head);
+  const chips = h("div", "chips fstat-periods");
+  ENERGY_PERIODS.forEach(([v, label]) => {
+    const b = h("button", "chip" + (v === energyPeriod ? " on" : ""), label); b.type = "button";
+    b.addEventListener("click", () => { energyPeriod = v; localStorage.setItem("sport.energyPeriod", v); renderAllEnergy(); });
+    chips.appendChild(b);
+  });
+  c.appendChild(chips);
+  const n = Number(energyPeriod), today = new Date(); today.setHours(12, 0, 0, 0);
+  const days = [];
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); days.push({ ...energyDay(keyOf(d)), d }); }
+  const logged = days.filter((x) => x.has);
+  const sum = logged.reduce((a, x) => ({ eaten: a.eaten + x.eaten, base: a.base + x.base, work: a.work + x.work, bal: a.bal + x.bal }), { eaten: 0, base: 0, work: 0, bal: 0 });
+  const GREEN = "#3DA874", RED = "#E05A4E";
+  const sub = h("div", "fstat-sub");
+  sub.appendChild(h("span", "", n === 1 ? "Сегодня" : logged.length ? `учтено ${logged.length} из ${n} дней с записями еды` : `нет записей еды за ${n} дней`));
+  c.appendChild(sub);
+  // the sum: eaten − (everyday life + workouts) = result
+  const eq = h("div", "en-eq");
+  const cell = (label, v, cls) => { const x = h("div", "en-cell " + (cls || "")); const b = h("b", "", v); b.setAttribute("translate", "no"); x.append(b, h("span", "", label)); return x; };
+  eq.append(cell("съедено", fmtInt(sum.eaten)), h("span", "en-op", "−"), cell("обычная жизнь", fmtInt(sum.base)), h("span", "en-op", "−"), cell("тренировки", fmtInt(sum.work)), h("span", "en-op", "="),
+    cell(!logged.length ? "итог" : sum.bal < 0 ? "дефицит" : sum.bal > 0 ? "профицит" : "ровно", logged.length ? signed(sum.bal) : "—", !logged.length ? "" : sum.bal < 0 ? "def" : "sur"));
+  c.appendChild(eq);
+  if (logged.length) {
+    const fat = Math.round(Math.abs(sum.bal) / KCAL_PER_KG_FAT * 1000);
+    c.appendChild(h("div", "en-note", `${sum.bal < 0 ? "Дефицит" : "Профицит"} ≈ ${fmtInt(fat)} г жировой ткани${n > 1 ? ` · в среднем ${signed(sum.bal / logged.length)} ккал в день` : ""}`));
+  }
+  // chart: one bar per day (or per month for a year) up from zero for a surplus, down for a deficit, with its number
+  const W = 340, H = 170, top = 16, bottom = 18;
+  let bars;
+  if (n === 365) {
+    const m = new Map();
+    days.forEach((x) => { const key = x.k.slice(0, 7); const b = m.get(key) || { key, d: x.d, bal: 0, has: false }; if (x.has) { b.bal += x.bal; b.has = true; } m.set(key, b); });
+    bars = [...m.values()];
+  } else if (n === 1) {
+    bars = null;
+  } else bars = days.map((x) => ({ key: x.k, d: x.d, bal: x.bal, has: x.has }));
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Итог калорий по дням" });
+  if (!bars) {
+    // one day: eaten against spent, side by side
+    const x = days[0], max = Math.max(x.eaten, x.out, 1), bw = 88, Y = (v) => H - bottom - (v / max) * (H - bottom - top - 6);
+    const col1 = W / 2 - bw - 16, col2 = W / 2 + 16;
+    svg.appendChild(el("rect", { x: col1, y: Y(x.eaten), width: bw, height: H - bottom - Y(x.eaten), rx: 6, fill: x.bal > 0 ? RED : GREEN }));
+    svg.appendChild(el("rect", { x: col2, y: Y(x.base), width: bw, height: H - bottom - Y(x.base), rx: 6, fill: "rgba(255,255,255,0.18)" }));
+    if (x.work) svg.appendChild(el("rect", { x: col2, y: Y(x.out), width: bw, height: Y(x.base) - Y(x.out), rx: 6, fill: "#5B8DEF" }));
+    [[col1, x.eaten, "Съедено"], [col2, x.out, "Потрачено"]].forEach(([X, v, l]) => {
+      svg.appendChild(el("text", { x: X + bw / 2, y: Y(v) - 5, "text-anchor": "middle", "font-size": 11, "font-weight": 700, style: "fill:var(--ink)" }, fmtInt(v)));
+      svg.appendChild(el("text", { x: X + bw / 2, y: H - 4, "text-anchor": "middle", "font-size": 10, style: "fill:var(--ink-dim)" }, tr(l)));
+    });
+  } else {
+    const ext = Math.max(300, ...bars.filter((b) => b.has).map((b) => Math.abs(b.bal)));
+    const mid = top + (H - top - bottom) / 2, half = (H - top - bottom) / 2 - 10, bw = W / bars.length;
+    svg.appendChild(el("line", { x1: 0, x2: W, y1: mid, y2: mid, stroke: "rgba(255,255,255,0.35)", "stroke-width": 1 }));
+    const showNum = bars.length <= 14, every = Math.max(1, Math.ceil(bars.length / 8));
+    bars.forEach((b, i) => {
+      const X = i * bw + bw * 0.16, w = bw * 0.68;
+      if (b.has) {
+        const hgt = Math.max(1.5, (Math.abs(b.bal) / ext) * half), up = b.bal > 0;
+        svg.appendChild(el("rect", { x: X, y: up ? mid - hgt : mid, width: w, height: hgt, rx: Math.min(3, w / 3), fill: up ? RED : GREEN }));
+        if (showNum) svg.appendChild(el("text", { x: X + w / 2, y: up ? mid - hgt - 4 : mid + hgt + 10, "text-anchor": "middle", "font-size": bars.length > 7 ? 7.5 : 9.5, "font-weight": 700, style: `fill:${up ? RED : GREEN}` }, signed(b.bal)));
+      }
+      const lab = n === 365 ? dFmt(b.d, { month: "narrow" }) : n <= 7 ? dFmt(b.d, { weekday: "short" }) : String(b.d.getDate());
+      if (n === 365 || i % every === (bars.length - 1) % every) svg.appendChild(el("text", { x: X + w / 2, y: H - 4, "text-anchor": "middle", "font-size": 9, style: "fill:var(--ink-dim)" }, lab));
+      if (n !== 365) { const hit = el("rect", { x: i * bw, y: 0, width: bw, height: H, fill: "transparent", style: "cursor:pointer", "data-day": b.key }); hit.addEventListener("click", () => openFoodDay(b.key)); svg.appendChild(hit); }
+    });
+  }
+  const ch = h("div", "chart"); ch.setAttribute("translate", "no"); ch.appendChild(svg); c.appendChild(ch);
+  const leg = h("div", "food-legend");
+  (bars ? [[GREEN, "дефицит"], [RED, "профицит"]] : [[x0col(days[0], GREEN, RED), "съедено"], ["rgba(255,255,255,0.3)", "обычная жизнь"], ["#5B8DEF", "тренировки"]]).forEach(([col, nm]) => { const s2 = h("span", ""); const i = h("i", ""); i.style.background = col; s2.append(i, nm); leg.appendChild(s2); });
+  c.appendChild(leg);
+  const cap = h("div", "fstat-caption");
+  cap.append(h("div", "", "Обычная жизнь — базовый обмен × 1,2 (по весу, росту, возрасту и полу)"), h("div", "", "Тренировки — калории записанных тренировок"));
+  c.appendChild(cap);
+}
+const x0col = (x, g, r) => (x.bal > 0 ? r : g);
+
 function renderFood() {
   if (!foodsDbState && (typeof curTab === "undefined" || curTab === "food")) loadFoodsDb();
   renderFoodCard();
   renderAllStats();
+  renderAllEnergy();
   renderFoodBalance("food-balance");
   renderFoodBalance("food-balance-dash");
   renderFoodProfile();

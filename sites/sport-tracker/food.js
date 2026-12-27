@@ -73,13 +73,18 @@ const GOALS_FOOD = { lose: "Снижение веса", keep: "Поддержа�
 // ---------- the food tab ----------
 // the day the food tab shows and logs to: today unless the person picks another day or taps a day on a chart
 let foodDayKey = null;
-const foodDay0 = () => { const today = keyOf(new Date()); if (!foodDayKey || foodDayKey > today) foodDayKey = today; return foodDayKey; };
+// planning ahead is allowed: up to two weeks after today
+const FOOD_AHEAD = 14;
+const foodMaxDay = () => { const d = new Date(); d.setDate(d.getDate() + FOOD_AHEAD); return keyOf(d); };
+const foodDay0 = () => { if (!foodDayKey) foodDayKey = keyOf(new Date()); if (foodDayKey > foodMaxDay()) foodDayKey = foodMaxDay(); return foodDayKey; };
 function dayTitle(k) {
   const today = new Date(); today.setHours(12, 0, 0, 0);
   const d = new Date(k + "T12:00:00"), diff = Math.round((today - d) / 864e5);
   if (diff === 0) return "Сегодня";
   if (diff === 1) return "Вчера";
   if (diff === 2) return "Позавчера";
+  if (diff === -1) return "Завтра";
+  if (diff === -2) return "Послезавтра";
   return new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "long", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) }).format(d);
 }
 function shiftFoodDay(n) { const d = new Date(foodDay0() + "T12:00:00"); d.setDate(d.getDate() + n); foodDayKey = keyOf(d); renderFood(); }
@@ -99,11 +104,11 @@ function renderFoodCard() {
   const prev = h("button", "food-daynav-btn", "‹"); prev.type = "button"; prev.setAttribute("aria-label", "Предыдущий день");
   prev.addEventListener("click", () => shiftFoodDay(-1));
   const mid = h("label", "food-daynav-mid");
-  const tl = h("span", "food-daynav-t", dayTitle(k)); if (!["Сегодня", "Вчера", "Позавчера"].includes(tl.textContent)) tl.setAttribute("translate", "no");
-  const cal = document.createElement("input"); cal.type = "date"; cal.className = "food-daynav-date"; cal.value = k; cal.max = keyOf(new Date());
+  const tl = h("span", "food-daynav-t", dayTitle(k)); if (!["Сегодня", "Вчера", "Позавчера", "Завтра", "Послезавтра"].includes(tl.textContent)) tl.setAttribute("translate", "no");
+  const cal = document.createElement("input"); cal.type = "date"; cal.className = "food-daynav-date"; cal.value = k; cal.max = foodMaxDay();
   cal.addEventListener("change", () => { if (cal.value) { foodDayKey = cal.value; renderFood(); } });
   mid.append(tl, h("span", "food-daynav-ic", "▾"), cal);
-  const next = h("button", "food-daynav-btn", "›"); next.type = "button"; next.setAttribute("aria-label", "Следующий день"); next.disabled = isToday;
+  const next = h("button", "food-daynav-btn", "›"); next.type = "button"; next.setAttribute("aria-label", "Следующий день"); next.disabled = k >= foodMaxDay();
   next.addEventListener("click", () => shiftFoodDay(1));
   nav.append(prev, mid, next);
   c.appendChild(nav);
@@ -111,6 +116,7 @@ function renderFoodCard() {
   head.appendChild(h("span", "panel-meta", GOALS_FOOD[tg.goal]));
   if (!isToday) { const back = h("button", "food-today-btn", "К сегодня"); back.type = "button"; back.addEventListener("click", () => { foodDayKey = null; renderFood(); }); head.appendChild(back); }
   c.appendChild(head);
+  if (k > keyOf(new Date())) c.appendChild(h("div", "food-future", "Планируете заранее: еда войдёт в статистику и баланс, когда этот день наступит"));
   c.appendChild(foodTop(t, tg));
   const bal = r0(t.kcal - burned);
   c.appendChild(h("div", "food-balance-line", `Потрачено ≈ ${fmtInt(burned)} ккал · баланс ${bal > 0 ? "+" : bal < 0 ? "−" : ""}${fmtInt(Math.abs(bal))} ккал`));

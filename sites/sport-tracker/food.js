@@ -872,17 +872,17 @@ async function startScan() {
   try {
     const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
     scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    const v = document.getElementById("fa-video"); v.srcObject = scanStream; v.hidden = false; await v.play();
+    const v = document.getElementById("fa-video"); v.srcObject = scanStream; document.getElementById("fa-scanbox").hidden = false; document.getElementById("fa-scanbox").classList.remove("hit"); await v.play();
     document.getElementById("fa-scan-stop").hidden = false;
     scanTimer = setInterval(async () => {
-      try { const found = await det.detect(v); if (found.length) { const code = found[0].rawValue; stopScan(); lookupBarcode(code); } } catch {}
+      try { const found = await det.detect(v); if (found.length) { const code = found[0].rawValue; clearInterval(scanTimer); document.getElementById("fa-scanbox").classList.add("hit"); if (navigator.vibrate) navigator.vibrate(60); setTimeout(() => { stopScan(); lookupBarcode(code); }, 350); } } catch {}
     }, 300);
   } catch { st.textContent = "Нет доступа к камере — разрешите её или введите цифры штрихкода"; st.hidden = false; document.getElementById("fa-code-row").hidden = false; }
 }
 function stopScan() {
   clearInterval(scanTimer); scanTimer = null;
   if (scanStream) scanStream.getTracks().forEach((t) => t.stop()); scanStream = null;
-  const v = document.getElementById("fa-video"); if (v) { v.hidden = true; v.srcObject = null; }
+  const v = document.getElementById("fa-video"); if (v) { document.getElementById("fa-scanbox").hidden = true; v.srcObject = null; }
   const b = document.getElementById("fa-scan-stop"); if (b) b.hidden = true;
 }
 
@@ -900,7 +900,11 @@ document.body.insertAdjacentHTML("beforeend", `
       <button type="button" class="fa-photo-btn" id="fa-photo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Распознать еду по фото</span></button>
       <input type="file" id="fa-photo-file" accept="image/*" capture="environment" hidden />
       <div class="fa-code-row" id="fa-code-row" hidden><input type="text" inputmode="numeric" id="fa-code" placeholder="Цифры штрихкода" /><button type="button" class="ghost-btn" id="fa-code-go">Найти</button></div>
-      <video id="fa-video" class="fa-video" playsinline muted hidden></video>
+      <div class="fa-scanbox" id="fa-scanbox" hidden>
+        <video id="fa-video" class="fa-video" playsinline muted></video>
+        <div class="fa-scanframe" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><b class="fa-scanline"></b></div>
+        <span class="fa-scanhint">Наведите красную линию на штрихкод</span>
+      </div>
       <button type="button" class="ghost-btn" id="fa-scan-stop" hidden>Остановить сканер</button>
       <p class="hint fa-status" id="fa-status" hidden></p>
     </div>

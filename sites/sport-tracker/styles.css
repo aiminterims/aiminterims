@@ -1644,3 +1644,12 @@ html.lic-locked body { overflow: hidden; }
 .en-cell.sur { background: rgba(224, 90, 78, 0.16); } .en-cell.sur b { color: #E05A4E; }
 .en-op { flex: none; font-size: 14px; color: var(--ink-dim); font-weight: 600; }
 .en-note { font-size: 12.5px; color: var(--ink); margin: 2px 0 8px; }
+
+/* name: in Settings and the first-start screen */
+.who-lock { z-index: 210; }
+.who-set { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.who-f { display: flex; flex-direction: column; gap: 6px; width: 100%; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); text-align: left; }
+.who-lock .who-f { margin-top: 10px; }
+.who-input { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 16px; font-weight: 500; padding: 0 14px; box-sizing: border-box; }
+.who-input:focus { outline: none; border-color: var(--accent); }
+html.who-locked body { overflow: hidden; }

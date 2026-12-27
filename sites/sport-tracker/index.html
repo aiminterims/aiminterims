@@ -495,6 +495,12 @@
 
 <div class="settings-backdrop" id="settings-backdrop" hidden>
   <div class="settings-panel">
+    <h2>Профиль</h2>
+    <div class="who-set">
+      <label class="who-f">Имя<input id="who-first" class="who-input" autocomplete="given-name" autocapitalize="words" maxlength="40" /></label>
+      <label class="who-f">Фамилия<input id="who-last" class="who-input" autocomplete="family-name" autocapitalize="words" maxlength="40" /></label>
+      <div class="lic-msg" id="who-set-msg"></div>
+    </div>
     <h2>Подписка</h2>
     <div class="lic-set">
       <div class="lic-status" id="lic-status"></div>
@@ -594,6 +600,18 @@
     <p class="lic-id" id="lic-id"></p>
   </div>
 </div>
+<div class="lic-lock who-lock" id="who-lock" hidden role="dialog" aria-modal="true" aria-labelledby="who-title">
+  <form class="lic-box" id="who-form" novalidate>
+    <img src="./icons/icon-192.png" alt="" width="64" height="64" class="lic-logo" />
+    <div class="lic-brand">Sport Angels</div>
+    <h2 id="who-title">Как вас зовут?</h2>
+    <p class="lic-text">Введите имя и фамилию, чтобы начать. Их можно поменять в настройках.</p>
+    <label class="who-f">Имя<input id="who-lock-first" class="who-input" autocomplete="given-name" autocapitalize="words" maxlength="40" required /></label>
+    <label class="who-f">Фамилия<input id="who-lock-last" class="who-input" autocomplete="family-name" autocapitalize="words" maxlength="40" required /></label>
+    <button type="submit" class="settings-close lic-go" id="who-go">Продолжить</button>
+    <div class="lic-msg" id="who-msg"></div>
+  </form>
+</div>
 <div class="rest-bar" id="rest-bar" hidden role="timer" aria-live="polite">
   <div class="rest-main">
     <span class="rest-l">Отдых</span>
@@ -620,6 +638,7 @@
 <script src="./gps.js"></script>
 <script src="./food.js"></script>
 <script src="./license.js"></script>
+<script src="./profile.js"></script>
 <script src="./nav.js"></script>
 </body>
 </html>

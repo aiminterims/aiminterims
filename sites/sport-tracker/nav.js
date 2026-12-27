@@ -56,7 +56,7 @@ setTab = function (t) {
 window.addEventListener("popstate", () => {
   if (window.__leaving) return;
   if (navSkip > 0) { navSkip--; return; }
-  if (document.documentElement.classList.contains("lic-locked")) return;
+  if (document.documentElement.classList.contains("lic-locked") || document.documentElement.classList.contains("who-locked")) return;
   const top = navTop();
   if (top) {
     navClosingByBack = top.id;

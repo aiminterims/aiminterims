@@ -76,8 +76,13 @@ function actMet(t, a, min) {
   return (LEVEL_MET[t] || LEVEL_MET.other)[lvl];
 }
 // estimate for a day; `draft` lets the day sheet show a live number before saving
+// a day counts as a workout when it is marked done, or has logged sets, or a recorded activity (GPS, distance, time)
+function hadWorkout(k) {
+  const a = details[k]?.act || {};
+  return !!(done[k] || (setsLog[k] || []).some((e) => e.sets?.length) || a.kcal || a.gps || a.min || a.km || a.m || a.steps);
+}
 function dayKcal(k, draft) {
-  if (!draft && !done[k]) return 0;
+  if (!draft && !hadWorkout(k)) return 0;
   const t = draft ? draft.type : details[k]?.type || (setsLog[k] ? "gym" : "");
   const a = draft ? actClean(t, draft.act) : details[k]?.act || {};
   if (a.kcal) return Math.round(a.kcal);
@@ -177,7 +182,7 @@ if (typeof renderDayPlan === "function") {
 // --- statistics ---
 function kcalMonth(y, m) {
   const prefix = key(y, m, 1).slice(0, 8);
-  const ks = doneKeys().filter((k) => k.startsWith(prefix));
+  const ks = [...new Set([...doneKeys(), ...Object.keys(setsLog), ...Object.keys(details)])].filter((k) => k.startsWith(prefix) && hadWorkout(k)).sort();
   const byType = {};
   let total = 0;
   ks.forEach((k) => { const c = dayKcal(k); total += c; const t = details[k]?.type || (setsLog[k] ? "gym" : "other"); byType[t] = (byType[t] || 0) + c; });

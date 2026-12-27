@@ -36,7 +36,7 @@ function periodStats(fromK, toK) {
   const ton = tr.reduce((a, k) => a + dayTonnage(k), 0);
   const min = tr.reduce((a, k) => a + (noteMin(k) || (setsLog[k] ? 60 : 45)), 0);
   const sl = ks.map((k) => wellness[k]?.sleep).filter(Boolean);
-  const kcal = typeof dayKcal === "function" ? tr.reduce((a, k) => a + dayKcal(k), 0) : 0;
+  const kcal = typeof dayKcal === "function" ? ks.reduce((a, k) => a + dayKcal(k), 0) : 0;
   return { n: tr.length, km, ton, min, kcal, sleep: sl.length ? sl.reduce((a, b) => a + b, 0) / sl.length : null };
 }
 // Session load ≈ minutes × intensity; acute (7 d) vs chronic (28 d, per week) ratio

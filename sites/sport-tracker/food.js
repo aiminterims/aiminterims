@@ -126,7 +126,19 @@ function renderFoodCard() {
     const box = h("div", "food-meal");
     const mh = h("div", "food-meal-head");
     const sum = list.reduce((a, e) => a + e.kcal, 0);
-    mh.append(h("span", "food-meal-name", meal.name), h("span", "food-meal-kcal", sum ? `${fmtInt(sum)} ккал` : ""));
+    // meal name with its protein, fat, carbs underneath
+    const nameBox = h("div", "food-meal-namebox");
+    nameBox.appendChild(h("span", "food-meal-name", meal.name));
+    if (list.length) {
+      const mt = list.reduce((a, e) => ({ p: a.p + (e.p || 0), f: a.f + (e.f || 0), c: a.c + (e.c || 0) }), { p: 0, f: 0, c: 0 });
+      const mm = h("span", "food-meal-macros");
+      [["p", "Б"], ["f", "Ж"], ["c", "У"]].forEach(([key, l]) => {
+        const it = h("span", "food-mm"); const dot = h("i", ""); dot.style.background = MACRO_COL[key];
+        it.append(dot, h("span", "", `${l} ${r0(mt[key])} г`)); mm.appendChild(it);
+      });
+      nameBox.appendChild(mm);
+    }
+    mh.append(nameBox, h("span", "food-meal-kcal", sum ? `${fmtInt(sum)} ккал` : ""));
     const add = h("button", "food-add-btn", "+"); add.type = "button"; add.setAttribute("aria-label", `Добавить: ${meal.name}`);
     add.addEventListener("click", () => openFoodAdd(meal.id));
     mh.appendChild(add);

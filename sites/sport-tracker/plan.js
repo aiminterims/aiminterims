@@ -177,7 +177,31 @@ function sessionIndex(k) {
   const sorted = planDayOrder();
   const w = planWeek(k).week;
   const shift = Object.entries(plan.extra || {}).reduce((a, [d, n]) => a + (d < k ? n : 0), 0);
-  return w * sorted.length + sorted.indexOf(dowOf(dateFromKey(k))) + shift;
+  // a session marked "skipped" on day d is dropped: that day and every later one get the next session
+  const skipped = Object.entries(plan.skips || {}).reduce((a, [d, n]) => a + (d <= k ? n : 0), 0);
+  return w * sorted.length + sorted.indexOf(dowOf(dateFromKey(k))) + shift + skipped;
+}
+// "Пропущено": drop today's planned session and move on to the next one; the rest of the plan follows
+function canSkipToday() {
+  const t = keyOf(new Date());
+  if (!plan || done[t] || !isPlanDay(t) || plan.moved?.[t] != null) return false;
+  const ps = plannedSession(t);
+  return !!ps && (ps.run || planProgress(t).done === 0);
+}
+function skipToday() {
+  const t = keyOf(new Date()), ps = plannedSession(t);
+  plan.skips = plan.skips || {}; plan.skipLog = plan.skipLog || {};
+  plan.skips[t] = (plan.skips[t] || 0) + 1;
+  (plan.skipLog[t] = plan.skipLog[t] || []).push(ps?.title || "");
+  Object.keys(planDraft).forEach((key) => { if (key.startsWith(t + "|")) delete planDraft[key]; });
+  savePlan();
+}
+function unskipToday() {
+  const t = keyOf(new Date());
+  if (!plan?.skips?.[t]) return;
+  plan.skips[t]--; plan.skipLog?.[t]?.pop();
+  if (!plan.skips[t]) { delete plan.skips[t]; delete plan.skipLog?.[t]; }
+  savePlan();
 }
 // a workout from a future day done today goes on today's date; the future day then offers the next session
 function pullToToday(k) {
@@ -410,6 +434,7 @@ function renderPlan() {
       left.append(h("div", "pd-date", `${WD[dowOf(dateFromKey(k))]}, ${shortDate(k)}`), h("div", "pd-title", ps ? ps.title : "—"));
       const lines = h("div", "pd-lines", sessionLines(ps).join(" · "));
       left.appendChild(lines);
+      if (plan.skipLog?.[k]?.length) left.appendChild(h("div", "pd-skip", `Пропущено: ${plan.skipLog[k].join(", ")}`));
       const badge = h("span", "pd-badge", { done: "✓ выполнено", today: "сегодня", missed: "пропущено", next: "" }[st]);
       row.append(left, badge);
       row.addEventListener("click", () => openDay(k));

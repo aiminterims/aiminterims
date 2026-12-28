@@ -177,7 +177,16 @@ function renderToday() {
   const ps = typeof plannedSession === "function" ? plannedSession(todayKey) : null;
   const pl = hh("div", "today-plan");
   if (ps) {
-    pl.append(hh("div", "field-label", `По плану · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""} · неделя ${ps.info.week + 1}`), hh("div", "dp-title", ps.title));
+    const skippedT = plan.skipLog?.[todayKey] || [];
+    if (skippedT.length) {
+      const sk = hh("div", "skip-note");
+      sk.append(hh("span", "", `Пропущено: ${skippedT.join(", ")}`));
+      const undo = hh("button", "skip-undo", "Вернуть"); undo.type = "button";
+      undo.addEventListener("click", () => { unskipToday(); render(); });
+      sk.appendChild(undo);
+      pl.appendChild(sk);
+    }
+    pl.append(hh("div", "field-label", `${skippedT.length ? "Следующая по плану" : "По плану"} · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""} · неделя ${ps.info.week + 1}`), hh("div", "dp-title", ps.title));
     const pr = planProgress(todayKey);
     if (ps.run) pl.appendChild(hh("div", "dp-line", sessionLines(ps)[0]));
     else {
@@ -211,6 +220,15 @@ function renderToday() {
   else mk("Записать тренировку", () => openDay(todayKey));
   mk("Заминка", () => startGuided("Заминка", COOLDOWN));
   c.appendChild(btns);
+  if (typeof canSkipToday === "function" && canSkipToday()) {
+    const sb = hh("button", "skip-btn", "Пропущено — к следующей тренировке"); sb.type = "button";
+    sb.addEventListener("click", () => {
+      const title = plannedSession(todayKey)?.title || "";
+      skipToday(); render();
+      showToast(`Пропущено: ${title}`, () => { unskipToday(); render(); });
+    });
+    c.appendChild(sb);
+  }
 }
 function renderLevel() {
   const c = document.getElementById("level-card");

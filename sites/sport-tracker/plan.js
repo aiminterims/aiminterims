@@ -417,30 +417,39 @@ function renderPlan() {
   if (adj && adj.note) head.appendChild(h("div", "plan-adjust", adj.note));
   root.appendChild(head);
 
-  // this week
+  // this week: the calendar week (Mon–Sun) around today, then the next workouts after it — both follow skips and moves
   const wk = h("section", "panel");
   const wh = h("div", "panel-head"); wh.append(h("span", "panel-title", "Эта неделя"));
-  const w = info ? info.week : todayKey < plan.start ? 0 : null;
-  if (w != null) {
-    const comp = weekCompletion(w);
-    wh.append(h("span", "panel-meta", comp != null ? `выполнено ${Math.round(comp * 100)}%` : ""));
-    wk.appendChild(wh);
-    planDaysInWeek(w).forEach((k) => {
-      const ps = plannedSession(k);
-      const row = h("button", "plan-day"); row.type = "button";
-      const st = done[k] ? "done" : k === todayKey ? "today" : k < todayKey ? "missed" : "next";
-      row.classList.add(st);
-      const left = h("div", "pd-left");
-      left.append(h("div", "pd-date", `${WD[dowOf(dateFromKey(k))]}, ${shortDate(k)}`), h("div", "pd-title", ps ? ps.title : "—"));
-      const lines = h("div", "pd-lines", sessionLines(ps).join(" · "));
-      left.appendChild(lines);
-      if (plan.skipLog?.[k]?.length) left.appendChild(h("div", "pd-skip", `Пропущено: ${plan.skipLog[k].join(", ")}`));
-      const badge = h("span", "pd-badge", { done: "✓ выполнено", today: "сегодня", missed: "пропущено", next: "" }[st]);
-      row.append(left, badge);
-      row.addEventListener("click", () => openDay(k));
-      wk.appendChild(row);
-    });
-  } else { wk.appendChild(wh); }
+  const now = keyOf(new Date());
+  const mon = addDaysKey(now, -dowOf(dateFromKey(now)));
+  const planned = (k) => isPlanDay(k) && !!plannedSession(k);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDaysKey(mon, i)).filter((k) => planned(k) || done[k]);
+  const past = weekDays.filter((k) => k <= now && planned(k));
+  wh.append(h("span", "panel-meta", past.length ? `выполнено ${Math.round((past.filter((k) => done[k]).length / past.length) * 100)}%` : ""));
+  wk.appendChild(wh);
+  const dayRow = (k) => {
+    const ps = planned(k) ? plannedSession(k) : null;
+    const row = h("button", "plan-day"); row.type = "button";
+    const st = done[k] ? "done" : k === now ? "today" : k < now ? "missed" : "next";
+    row.classList.add(st);
+    const left = h("div", "pd-left");
+    left.append(h("div", "pd-date", `${WD[dowOf(dateFromKey(k))]}, ${shortDate(k)}`), h("div", "pd-title", ps ? ps.title : "Тренировка вне плана"));
+    if (ps) left.appendChild(h("div", "pd-lines", sessionLines(ps).join(" · ")));
+    if (plan.skipLog?.[k]?.length) left.appendChild(h("div", "pd-skip", `Пропущено: ${plan.skipLog[k].join(", ")}`));
+    const badge = h("span", "pd-badge", { done: "✓ выполнено", today: "сегодня", missed: "пропущено", next: "" }[st]);
+    row.append(left, badge);
+    row.addEventListener("click", () => openDay(k));
+    return row;
+  };
+  if (weekDays.length) weekDays.forEach((k) => wk.appendChild(dayRow(k)));
+  else wk.appendChild(h("div", "dp-line", "На этой неделе тренировок по плану нет"));
+  // the next few workouts after this week
+  const nextDays = [];
+  for (let k = addDaysKey(mon, 7), i = 0; nextDays.length < 4 && i < 42; i++, k = addDaysKey(k, 1)) if (planned(k)) nextDays.push(k);
+  if (nextDays.length) {
+    wk.appendChild(h("div", "field-label pd-next-h", "Следующие тренировки"));
+    nextDays.forEach((k) => wk.appendChild(dayRow(k)));
+  }
   root.appendChild(wk);
 
   // next weeks preview

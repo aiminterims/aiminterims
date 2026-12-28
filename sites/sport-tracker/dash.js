@@ -188,7 +188,11 @@ function renderToday() {
     }
     pl.append(hh("div", "field-label", `${skippedT.length ? "Следующая по плану" : "По плану"} · ${ps.info.phase}${ps.info.deload ? ", разгрузка" : ""} · неделя ${ps.info.week + 1}`), hh("div", "dp-title", ps.title));
     const pr = planProgress(todayKey);
-    if (ps.run) pl.appendChild(hh("div", "dp-line", sessionLines(ps)[0]));
+    if (ps.run) {
+      const ln = hh("button", "dp-line ex-link run-link", sessionLines(ps)[0]); ln.type = "button";
+      ln.addEventListener("click", () => openCardio("run"));
+      pl.appendChild(ln);
+    }
     else {
       const lines = sessionLines(ps);
       ps.items.forEach((it, i) => {

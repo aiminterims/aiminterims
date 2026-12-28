@@ -423,7 +423,7 @@ function openExercise(id) {
   exOpen = id;
   const ex = exInfo(id), ss = exSessions(id);
   document.getElementById("exs-title").textContent = ex.name;
-  const stats = ss.map((s) => ({ ...sessionStats(s.sets), date: s.date }));
+  const stats = ss.map((s) => ({ ...sessionStats(s.sets), date: s.date, sets: s.sets }));
   const rec = document.getElementById("exs-records");
   rec.innerHTML = "";
   const addRec = (v, l) => { const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = v; const s = document.createElement("span"); s.textContent = l; d.append(b, s); rec.appendChild(d); };
@@ -439,33 +439,8 @@ function openExercise(id) {
   }
   addRec(String(ss.length), plural(ss.length, ["тренировка", "тренировки", "тренировок"]));
 
-  // chart: top weight (or reps / time) per session
-  const box = document.getElementById("exs-chart");
-  box.innerHTML = "";
-  const val = (x) => (x.maxT ? x.maxT : x.topW != null ? x.topW : x.reps);
-  if (stats.length >= 2) {
-    const W = 340, H = 120, pl = 30, pr = 8, pt = 10, pb = 18;
-    const vs = stats.map(val); let lo = Math.min(...vs), hi = Math.max(...vs);
-    const pad = Math.max(1, (hi - lo) * 0.15); lo -= pad; hi += pad;
-    const X = (i) => pl + (i / (stats.length - 1)) * (W - pl - pr);
-    const Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Прогресс: ${vs.map(fmt1).join(", ")}` });
-    [hi - pad, lo + pad].forEach((v) => {
-      svg.appendChild(el("line", { x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), stroke: cssVar("--border"), "stroke-width": 1 }));
-      svg.appendChild(el("text", { x: pl - 5, y: Y(v) + 3, "text-anchor": "end" }, fmt1(v)));
-    });
-    const d = vs.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
-    svg.appendChild(el("path", { d, fill: "none", stroke: cssVar("--done"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-    vs.forEach((v, i) => svg.appendChild(el("circle", { cx: X(i), cy: Y(v), r: i === vs.length - 1 ? 4 : 2.5, fill: i === vs.length - 1 ? cssVar("--ink") : cssVar("--done") })));
-    svg.appendChild(el("text", { x: pl, y: H - 3, "text-anchor": "start" }, shortDate(stats[0].date)));
-    svg.appendChild(el("text", { x: W - pr, y: H - 3, "text-anchor": "end" }, shortDate(stats[stats.length - 1].date)));
-    box.appendChild(svg);
-    const cap = document.createElement("div"); cap.className = "chart-cap";
-    cap.textContent = stats.some((x) => x.maxT) ? "Лучшее время за тренировку" : stats.some((x) => x.topW != null) ? "Рабочий вес по тренировкам" : "Повторов за тренировку";
-    box.appendChild(cap);
-  } else {
-    const p = document.createElement("div"); p.className = "chart-empty"; p.textContent = "График появится после второй тренировки с этим упражнением"; box.appendChild(p);
-  }
+  // charts: several metrics with a switcher (progress.js); a point opens that day
+  if (typeof renderExCharts === "function") renderExCharts(id, stats);
 
   const sg = suggestNext(id);
   document.getElementById("exs-next").textContent = sg ? `${fmtSets(sg.sets)}` : "—";

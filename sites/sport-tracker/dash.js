@@ -364,7 +364,8 @@ function renderReports() {
   const y = today.getFullYear(), m = today.getMonth(), q = Math.floor(m / 3);
   mk("Итоги месяца — картинка", () => shareReportImage("month"));
   mk("Итоги квартала — картинка", () => shareReportImage("quarter"));
-  mk("Отчёт для тренера (PDF)", () => printReport(key(y, q * 3, 1), todayKey));
+  mk("Отчёт для тренера за месяц (PDF)", () => printReport(key(y, m, 1), todayKey));
+  mk("Отчёт для тренера за квартал (PDF)", () => printReport(key(y, q * 3, 1), todayKey));
   c.appendChild(g);
   c.appendChild(hh("div", "hint", "PDF открывается для печати: в Chrome выберите «Сохранить как PDF»."));
 }
@@ -424,11 +425,71 @@ async function shareReportImage(kind) {
 function printReport(from, to) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const st = periodStats(from, to);
-  const rows = rangeKeys(from, to).filter((k) => done[k]).map((k) => {
+  const trained = (k) => (typeof hadWorkout === "function" ? hadWorkout(k) : !!done[k]);
+  const pace = (v) => { const m0 = Math.floor(v), s0 = Math.round((v - m0) * 60); return `${s0 === 60 ? m0 + 1 : m0}:${String(s0 === 60 ? 0 : s0).padStart(2, "0")}`; };
+  // one line of numbers for an activity: distance, time, pace or speed, heart rate, style, steps, calories
+  const actLine = (k) => {
+    const d = details[k] || {}, a = d.act || {}, t = d.type, out = [];
+    const km = t === "swim" ? (a.m || 0) / 1000 : a.km || 0;
+    if (t === "swim" && a.m) out.push(`${fmtInt(a.m)} м`); else if (a.km) out.push(`${fmt1(Math.round(a.km * 100) / 100)} км`);
+    if (a.min) out.push(`${Math.round(a.min)} мин`);
+    if (km && a.min) out.push(t === "swim" ? `темп ${pace(a.min / (a.m / 100))} /100 м` : t === "bike" || t === "walk" ? `${fmt1(Math.round((km / (a.min / 60)) * 10) / 10)} км/ч` : `темп ${pace(a.min / km)} /км`);
+    if (a.hr) out.push(`пульс ${a.hr}`);
+    if (a.style) out.push(SWIM_STYLES.find((x) => x.id === a.style)?.name || "");
+    if (a.level) out.push(ACT_LEVELS.find((x) => x.id === a.level)?.name || "");
+    if (a.steps) out.push(`${fmtInt(a.steps)} шагов`);
+    if (a.gain) out.push(`набор высоты ${Math.round(a.gain)} м`);
+    if (a.gps) out.push("GPS");
+    const kc = typeof dayKcal === "function" ? dayKcal(k) : 0;
+    if (kc) out.push(`${fmtInt(kc)} ккал`);
+    return out.filter(Boolean).join(" · ");
+  };
+  const days = rangeKeys(from, to).filter(trained);
+  const rows = days.map((k) => {
     const d = details[k] || {};
     const sets = (setsLog[k] || []).map((e) => `${exInfo(e.ex).name}: ${fmtSets(e.sets)}`).join("<br>");
-    return `<tr><td>${shortDate(k)}</td><td>${esc(TYPE_BY_ID[d.type]?.name || "—")}</td><td>${[d.note ? esc(d.note) : "", sets].filter(Boolean).join("<br>")}</td></tr>`;
+    return `<tr><td>${shortDate(k)}</td><td>${esc(TYPE_BY_ID[d.type]?.name || ((setsLog[k] || []).length ? "Зал" : "—"))}</td><td>${esc(actLine(k))}</td><td>${[d.note ? esc(d.note) : "", sets].filter(Boolean).join("<br>")}</td></tr>`;
   }).join("");
+  const workKcal = typeof dayKcal === "function" ? days.reduce((a, k) => a + dayKcal(k), 0) : 0;
+  // cardio summary by kind
+  const cardioRows = ["run", "walk", "bike", "swim", "yoga", "other"].map((t) => {
+    const ks = days.filter((k) => details[k]?.type === t && details[k].act);
+    if (!ks.length) return "";
+    const acts = ks.map((k) => details[k].act), swim = t === "swim";
+    const dist = acts.reduce((a, x) => a + (swim ? (x.m || 0) : (x.km || 0)), 0), min = acts.reduce((a, x) => a + (x.min || 0), 0);
+    const withPace = acts.filter((x) => (swim ? x.m : x.km) && x.min);
+    const paces = withPace.map((x) => (swim ? x.min / (x.m / 100) : x.min / x.km));
+    const longest = Math.max(0, ...acts.map((x) => (swim ? x.m || 0 : x.km || 0)));
+    const hrs = acts.filter((x) => x.hr).map((x) => x.hr);
+    const kc = ks.reduce((a, k) => a + (typeof dayKcal === "function" ? dayKcal(k) : 0), 0);
+    const avgPace = withPace.length ? withPace.reduce((a, x) => a + x.min, 0) / withPace.reduce((a, x) => a + (swim ? x.m / 100 : x.km), 0) : 0;
+    const distTxt = (v) => (swim ? `${fmtInt(v)} м` : `${fmt1(Math.round(v * 10) / 10)} км`);
+    const paceTxt = (v) => (t === "bike" || t === "walk" ? `${fmt1(Math.round((60 / v) * 10) / 10)} км/ч` : `${pace(v)} ${swim ? "/100 м" : "/км"}`);
+    return `<tr><td>${esc(TYPE_BY_ID[t]?.name || t)}</td><td>${ks.length}</td><td>${dist ? distTxt(dist) : "—"}</td><td>${fmt1(Math.round(min / 6) / 10)} ч</td><td>${avgPace ? paceTxt(avgPace) : "—"}</td><td>${paces.length ? paceTxt(t === "bike" || t === "walk" ? Math.min(...paces) : Math.min(...paces)) : "—"}</td><td>${longest ? distTxt(longest) : "—"}</td><td>${hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : "—"}</td><td>${fmtInt(kc)}</td></tr>`;
+  }).join("");
+  // nutrition over the period: totals, averages against targets, and every day
+  let food = "";
+  if (typeof foodTotals === "function") {
+    const fk = rangeKeys(from, to).filter((k) => foodDay(k).length);
+    const tg = foodTargets();
+    if (fk.length) {
+      const tot = fk.reduce((a, k) => { const t = foodTotals(k), e = energyDay(k); return { kcal: a.kcal + t.kcal, p: a.p + t.p, f: a.f + t.f, c: a.c + t.c, base: a.base + e.base, work: a.work + e.work, bal: a.bal + e.bal }; }, { kcal: 0, p: 0, f: 0, c: 0, base: 0, work: 0, bal: 0 });
+      const n = fk.length, avg = (v) => v / n, pct = (v, g) => `${Math.round((v / g) * 100)}%`;
+      const sgn = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtInt(Math.abs(v))}`;
+      const goalName = { lose: "снижение веса", keep: "поддержание", gain: "набор массы" }[tg.goal] || "";
+      const dayRows = fk.map((k) => { const t = foodTotals(k), e = energyDay(k); return `<tr><td>${shortDate(k)}</td><td>${fmtInt(t.kcal)}</td><td>${Math.round(t.p)}</td><td>${Math.round(t.f)}</td><td>${Math.round(t.c)}</td><td>${pct(t.kcal, tg.kcal)}</td><td>${fmtInt(e.base + e.work)}</td><td class="${e.bal > 0 ? "sur" : "def"}">${sgn(e.bal)}</td></tr>`; }).join("");
+      food = `<h2>Питание</h2>
+<div class="sub">Цель: ${goalName}, ${fmtInt(tg.kcal)} ккал в день · белки ${tg.p} г · жиры ${tg.f} г · углеводы ${tg.c} г. Записано ${n} из ${rangeKeys(from, to).length} дней.</div>
+<div class="kpi"><div><b>${fmtInt(tot.kcal)}</b>ккал съедено всего</div><div><b>${fmtInt(avg(tot.kcal))}</b>ккал в день (${pct(avg(tot.kcal), tg.kcal)})</div><div><b>${Math.round(avg(tot.p))} / ${Math.round(avg(tot.f))} / ${Math.round(avg(tot.c))}</b>Б / Ж / У в день, г</div><div><b class="${tot.bal > 0 ? "sur" : "def"}">${sgn(tot.bal)}</b>ккал итог (${tot.bal > 0 ? "профицит" : "дефицит"})</div></div>
+<table class="mt"><tr><th></th><th>Белки</th><th>Жиры</th><th>Углеводы</th></tr>
+<tr><td>Среднее в день, г</td><td>${Math.round(avg(tot.p))}</td><td>${Math.round(avg(tot.f))}</td><td>${Math.round(avg(tot.c))}</td></tr>
+<tr><td>Цель, г</td><td>${tg.p}</td><td>${tg.f}</td><td>${tg.c}</td></tr>
+<tr><td>Выполнение</td><td>${pct(avg(tot.p), tg.p)}</td><td>${pct(avg(tot.f), tg.f)}</td><td>${pct(avg(tot.c), tg.c)}</td></tr>
+<tr><td>Доля калорий</td>${(() => { const k0 = tot.p * 4 + tot.f * 9 + tot.c * 4 || 1; return [tot.p * 4, tot.f * 9, tot.c * 4].map((v) => `<td>${Math.round((v / k0) * 100)}%</td>`).join(""); })()}</tr></table>
+<div class="sub mt">Потрачено за дни с записями: ${fmtInt(tot.base + tot.work)} ккал (обычная жизнь ${fmtInt(tot.base)} + тренировки ${fmtInt(tot.work)}). Итог ${sgn(tot.bal)} ккал ≈ ${fmtInt(Math.abs(tot.bal) / 7.7)} г жировой ткани, в среднем ${sgn(avg(tot.bal))} ккал в день.</div>
+<table><tr><th>Дата</th><th>Съедено, ккал</th><th>Б, г</th><th>Ж, г</th><th>У, г</th><th>% цели</th><th>Потрачено</th><th>Итог</th></tr>${dayRows}</table>`;
+    } else food = `<h2>Питание</h2><div class="sub">За период питание не записано.</div>`;
+  }
   const recs = MAIN_LIFTS.map((id) => {
     const ss = exSessions(id).filter((s) => s.date <= to); if (!ss.length) return "";
     const s = ss.map((x) => sessionStats(x.sets)); const w = Math.max(0, ...s.map((x) => x.topW || 0)), e1 = Math.max(0, ...s.map((x) => x.e1rm || 0));
@@ -441,12 +502,15 @@ function printReport(from, to) {
 <style>body{font-family:Inter,Arial,sans-serif;color:#171A21;margin:32px;font-size:12px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px}
 .sub{color:#5C6474;margin-bottom:16px}.kpi{display:flex;gap:12px}.kpi div{border:1px solid #DEE2E8;border-radius:8px;padding:8px 12px}.kpi b{display:block;font-size:18px}
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #E5E7EB;padding:5px 6px;text-align:left;vertical-align:top}th{color:#5C6474;font-weight:600}
+.def{color:#1E8A55}.sur{color:#C2372C}.mt{margin-top:10px}h2{break-after:avoid}tr{break-inside:avoid}
 @media print{body{margin:12mm}}</style></head><body>
-<h1>Отчёт тренировок · ${shortDate(from)} — ${shortDate(to)}</h1>
-<div class="sub">Sport Angels${plan ? ` · план: ${GOAL_BY_ID[plan.goal].name}, ${TPL_BY_ID[plan.template].name}${info ? `, неделя ${info.week + 1} из 52, фаза «${info.phase}»` : ""}` : ""}</div>
-<div class="kpi"><div><b>${st.n}</b>тренировок</div><div><b>${fmt1(Math.round(st.ton / 100) / 10)} т</b>тоннаж</div><div><b>${fmt1(Math.round(st.km * 10) / 10)} км</b>бег</div><div><b>${fmt1(Math.round(st.min / 6) / 10)} ч</b>время</div></div>
+<h1>Отчёт тренировок и питания · ${shortDate(from)} — ${shortDate(to)}</h1>
+<div class="sub">Sport Angels${(() => { try { const u = JSON.parse(localStorage.getItem("sport.user") || "{}"); const n = [u.first, u.last].filter(Boolean).join(" "); return n ? " · " + esc(n) : ""; } catch { return ""; } })()}${plan ? ` · план: ${GOAL_BY_ID[plan.goal].name}, ${TPL_BY_ID[plan.template].name}${info ? `, неделя ${info.week + 1} из 52, фаза «${info.phase}»` : ""}` : ""}</div>
+<div class="kpi"><div><b>${days.length}</b>тренировок</div><div><b>${fmt1(Math.round(st.ton / 100) / 10)} т</b>тоннаж</div><div><b>${fmt1(Math.round(st.km * 10) / 10)} км</b>бег</div><div><b>${fmt1(Math.round(st.min / 6) / 10)} ч</b>время</div><div><b>${fmtInt(workKcal)}</b>ккал на тренировках</div></div>
 <h2>Рекорды</h2><table><tr><th>Упражнение</th><th>Лучший вес</th><th>1ПМ (оценка)</th></tr>${recs || '<tr><td colspan="3">Нет данных</td></tr>'}</table>
-<h2>Тренировки</h2><table><tr><th>Дата</th><th>Вид</th><th>Заметка и подходы</th></tr>${rows || '<tr><td colspan="3">Нет тренировок</td></tr>'}</table>
+${cardioRows ? `<h2>Кардио по видам</h2><table><tr><th>Вид</th><th>Раз</th><th>Дистанция</th><th>Время</th><th>Средний темп</th><th>Лучший темп</th><th>Самая длинная</th><th>Пульс</th><th>Ккал</th></tr>${cardioRows}</table>` : ""}
+<h2>Тренировки</h2><table><tr><th>Дата</th><th>Вид</th><th>Показатели</th><th>Заметка и подходы</th></tr>${rows || '<tr><td colspan="4">Нет тренировок</td></tr>'}</table>
+${food}
 <h2>Замеры</h2><table><tr><th>Дата</th>${METRICS.map((m) => `<th>${m.name}, ${m.unit}</th>`).join("")}</tr>${bodyRows || `<tr><td colspan="${METRICS.length + 1}">Нет замеров</td></tr>`}</table>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
   const url = URL.createObjectURL(new Blob([trHTML(html).replace('<html lang="ru">', `<html lang="${LANG}">`)], { type: "text/html" }));

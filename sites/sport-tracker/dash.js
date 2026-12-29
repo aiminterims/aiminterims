@@ -481,13 +481,13 @@ function printReport(from, to) {
       food = `<h2>Питание</h2>
 <div class="sub">Цель: ${goalName}, ${fmtInt(tg.kcal)} ккал в день · белки ${tg.p} г · жиры ${tg.f} г · углеводы ${tg.c} г. Записано ${n} из ${rangeKeys(from, to).length} дней.</div>
 <div class="kpi"><div><b>${fmtInt(tot.kcal)}</b>ккал съедено всего</div><div><b>${fmtInt(avg(tot.kcal))}</b>ккал в день (${pct(avg(tot.kcal), tg.kcal)})</div><div><b>${Math.round(avg(tot.p))} / ${Math.round(avg(tot.f))} / ${Math.round(avg(tot.c))}</b>Б / Ж / У в день, г</div><div><b class="${tot.bal > 0 ? "sur" : "def"}">${sgn(tot.bal)}</b>ккал итог (${tot.bal > 0 ? "профицит" : "дефицит"})</div></div>
-<table class="mt"><tr><th></th><th>Белки</th><th>Жиры</th><th>Углеводы</th></tr>
+<div class="tw mt"><table><tr><th></th><th>Белки</th><th>Жиры</th><th>Углеводы</th></tr>
 <tr><td>Среднее в день, г</td><td>${Math.round(avg(tot.p))}</td><td>${Math.round(avg(tot.f))}</td><td>${Math.round(avg(tot.c))}</td></tr>
 <tr><td>Цель, г</td><td>${tg.p}</td><td>${tg.f}</td><td>${tg.c}</td></tr>
 <tr><td>Выполнение</td><td>${pct(avg(tot.p), tg.p)}</td><td>${pct(avg(tot.f), tg.f)}</td><td>${pct(avg(tot.c), tg.c)}</td></tr>
-<tr><td>Доля калорий</td>${(() => { const k0 = tot.p * 4 + tot.f * 9 + tot.c * 4 || 1; return [tot.p * 4, tot.f * 9, tot.c * 4].map((v) => `<td>${Math.round((v / k0) * 100)}%</td>`).join(""); })()}</tr></table>
+<tr><td>Доля калорий</td>${(() => { const k0 = tot.p * 4 + tot.f * 9 + tot.c * 4 || 1; return [tot.p * 4, tot.f * 9, tot.c * 4].map((v) => `<td>${Math.round((v / k0) * 100)}%</td>`).join(""); })()}</tr></table></div>
 <div class="sub mt">Потрачено за дни с записями: ${fmtInt(tot.base + tot.work)} ккал (обычная жизнь ${fmtInt(tot.base)} + тренировки ${fmtInt(tot.work)}). Итог ${sgn(tot.bal)} ккал ≈ ${fmtInt(Math.abs(tot.bal) / 7.7)} г жировой ткани, в среднем ${sgn(avg(tot.bal))} ккал в день.</div>
-<table><tr><th>Дата</th><th>Съедено, ккал</th><th>Б, г</th><th>Ж, г</th><th>У, г</th><th>% цели</th><th>Потрачено</th><th>Итог</th></tr>${dayRows}</table>`;
+<div class="tw"><table><tr><th>Дата</th><th>Съедено, ккал</th><th>Б, г</th><th>Ж, г</th><th>У, г</th><th>% цели</th><th>Потрачено</th><th>Итог</th></tr>${dayRows}</table></div>`;
     } else food = `<h2>Питание</h2><div class="sub">За период питание не записано.</div>`;
   }
   const recs = MAIN_LIFTS.map((id) => {
@@ -499,19 +499,35 @@ function printReport(from, to) {
   const bodyRows = body.filter((e) => e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date)).map((e) => `<tr><td>${shortDate(e.date)}</td>${METRICS.map((m) => `<td>${e[m.id] != null ? fmt1(e[m.id]) : ""}</td>`).join("")}</tr>`).join("");
   const info = plan ? planWeek(to) : null;
   const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Отчёт ${shortDate(from)} — ${shortDate(to)}</title>
-<style>body{font-family:Inter,Arial,sans-serif;color:#171A21;margin:32px;font-size:12px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px}
-.sub{color:#5C6474;margin-bottom:16px}.kpi{display:flex;gap:12px}.kpi div{border:1px solid #DEE2E8;border-radius:8px;padding:8px 12px}.kpi b{display:block;font-size:18px}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #E5E7EB;padding:5px 6px;text-align:left;vertical-align:top}th{color:#5C6474;font-weight:600}
-.def{color:#1E8A55}.sur{color:#C2372C}.mt{margin-top:10px}h2{break-after:avoid}tr{break-inside:avoid}
-@media print{body{margin:12mm}}</style></head><body>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#171A21;margin:0 auto;padding:24px 20px;max-width:900px;font-size:14px;line-height:1.45}
+table,td,th,div,b{font-family:inherit}
+h1{font-size:20px;line-height:1.25;margin:0 0 4px}
+h2{font-size:16px;margin:24px 0 8px;break-after:avoid}
+.sub{color:#5C6474;font-size:14px;margin-bottom:14px}
+.kpi{display:flex;flex-wrap:wrap;gap:8px}
+.kpi div{border:1px solid #DEE2E8;border-radius:8px;padding:8px 12px;font-size:13px;color:#5C6474;min-width:120px;flex:1}
+.kpi b{display:block;font-size:18px;color:#171A21;margin-bottom:2px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid #E5E7EB;padding:6px 8px;text-align:left;vertical-align:top}
+th{color:#5C6474;font-weight:600;font-size:13px;white-space:nowrap}
+td:first-child{white-space:nowrap}
+.def{color:#1E8A55;font-weight:600}.sur{color:#C2372C;font-weight:600}.mt{margin-top:10px}
+tr{break-inside:avoid}
+@media (max-width:600px){body{padding:16px 12px}table{font-size:13px}td,th{padding:5px 6px}table.wide{min-width:560px}}
+@media print{body{margin:0;padding:0;max-width:none;font-size:11pt}table{font-size:10.5pt}th{font-size:10pt}.kpi b{font-size:14pt}h1{font-size:16pt}h2{font-size:13pt}.tw{overflow:visible}@page{margin:12mm}}</style></head><body>
 <h1>Отчёт тренировок и питания · ${shortDate(from)} — ${shortDate(to)}</h1>
 <div class="sub">Sport Angels${(() => { try { const u = JSON.parse(localStorage.getItem("sport.user") || "{}"); const n = [u.first, u.last].filter(Boolean).join(" "); return n ? " · " + esc(n) : ""; } catch { return ""; } })()}${plan ? ` · план: ${GOAL_BY_ID[plan.goal].name}, ${TPL_BY_ID[plan.template].name}${info ? `, неделя ${info.week + 1} из 52, фаза «${info.phase}»` : ""}` : ""}</div>
 <div class="kpi"><div><b>${days.length}</b>тренировок</div><div><b>${fmt1(Math.round(st.ton / 100) / 10)} т</b>тоннаж</div><div><b>${fmt1(Math.round(st.km * 10) / 10)} км</b>бег</div><div><b>${fmt1(Math.round(st.min / 6) / 10)} ч</b>время</div><div><b>${fmtInt(workKcal)}</b>ккал на тренировках</div></div>
-<h2>Рекорды</h2><table><tr><th>Упражнение</th><th>Лучший вес</th><th>1ПМ (оценка)</th></tr>${recs || '<tr><td colspan="3">Нет данных</td></tr>'}</table>
-${cardioRows ? `<h2>Кардио по видам</h2><table><tr><th>Вид</th><th>Раз</th><th>Дистанция</th><th>Время</th><th>Средний темп</th><th>Лучший темп</th><th>Самая длинная</th><th>Пульс</th><th>Ккал</th></tr>${cardioRows}</table>` : ""}
-<h2>Тренировки</h2><table><tr><th>Дата</th><th>Вид</th><th>Показатели</th><th>Заметка и подходы</th></tr>${rows || '<tr><td colspan="4">Нет тренировок</td></tr>'}</table>
+<h2>Рекорды</h2><div class="tw"><table><tr><th>Упражнение</th><th>Лучший вес</th><th>1ПМ (оценка)</th></tr>${recs || '<tr><td colspan="3">Нет данных</td></tr>'}</table></div>
+${cardioRows ? `<h2>Кардио по видам</h2><div class="tw"><table><tr><th>Вид</th><th>Раз</th><th>Дистанция</th><th>Время</th><th>Средний темп</th><th>Лучший темп</th><th>Самая длинная</th><th>Пульс</th><th>Ккал</th></tr>${cardioRows}</table></div>` : ""}
+<h2>Тренировки</h2><div class="tw"><table class="wide"><tr><th>Дата</th><th>Вид</th><th>Показатели</th><th>Заметка и подходы</th></tr>${rows || '<tr><td colspan="4">Нет тренировок</td></tr>'}</table></div>
 ${food}
-<h2>Замеры</h2><table><tr><th>Дата</th>${METRICS.map((m) => `<th>${m.name}, ${m.unit}</th>`).join("")}</tr>${bodyRows || `<tr><td colspan="${METRICS.length + 1}">Нет замеров</td></tr>`}</table>
+<h2>Замеры</h2><div class="tw"><table><tr><th>Дата</th>${METRICS.map((m) => `<th>${m.name}, ${m.unit}</th>`).join("")}</tr>${bodyRows || `<tr><td colspan="${METRICS.length + 1}">Нет замеров</td></tr>`}</table></div>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;
   const url = URL.createObjectURL(new Blob([trHTML(html).replace('<html lang="ru">', `<html lang="${LANG}">`)], { type: "text/html" }));
   const w = window.open(url, "_blank");

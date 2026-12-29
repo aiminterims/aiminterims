@@ -1688,3 +1688,12 @@ html.who-locked body { overflow: hidden; }
 .lw-derived { font-size: 14px; font-weight: 600; color: var(--accent); margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
 .lw-note { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-dim); margin-bottom: 12px; }
 .lw-note input { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); padding: 10px 12px; font: inherit; font-size: 15px; }
+
+/* bigger brand in the header, on every tab */
+.top-row { gap: 10px; }
+.wordmark { flex: 1; min-width: 0; gap: 10px; font-size: clamp(18px, 5.6vw, 26px); font-weight: 800; letter-spacing: -0.01em; }
+.wordmark img { width: clamp(40px, 11.5vw, 52px); height: clamp(40px, 11.5vw, 52px); border-radius: 12px; flex: none; box-shadow: 0 0 18px rgba(91, 141, 239, 0.25); }
+.wordmark .wm-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.05; }
+.wordmark .wm-user { font-size: 12.5px; margin-top: 3px; max-width: 100%; }
+.top-actions { gap: 6px; flex: none; }
+@media (max-width: 380px) { .wordmark { font-size: clamp(17px, 5.4vw, 22px); gap: 8px; } .top-actions { gap: 4px; } }

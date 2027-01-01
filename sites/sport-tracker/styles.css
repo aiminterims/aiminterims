@@ -1697,3 +1697,25 @@ html.who-locked body { overflow: hidden; }
 .wordmark .wm-user { font-size: 12.5px; margin-top: 3px; max-width: 100%; }
 .top-actions { gap: 6px; flex: none; }
 @media (max-width: 380px) { .wordmark { font-size: clamp(17px, 5.4vw, 22px); gap: 8px; } .top-actions { gap: 4px; } }
+
+/* ---------- intro splash ---------- */
+#splash { position: fixed; inset: 0; z-index: 500; background: #07090D; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; transition: opacity .45s ease, transform .45s ease; }
+#splash.out { opacity: 0; transform: scale(1.08); pointer-events: none; }
+.sp-rays { position: absolute; left: 50%; top: 50%; width: 180vmax; height: 180vmax; margin: -90vmax 0 0 -90vmax; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(91, 141, 239, 0.55) 0deg 2.2deg, transparent 2.2deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 9% 26%, transparent 60%); mask: radial-gradient(circle, transparent 0 7%, #000 9% 26%, transparent 60%);
+  opacity: 0; transform: scale(.25) rotate(-40deg); animation: sp-burst 1.9s cubic-bezier(.2, .7, .1, 1) forwards; }
+.sp-rays2 { background: repeating-conic-gradient(from 7.5deg, rgba(61, 168, 116, 0.5) 0deg 1.6deg, transparent 1.6deg 15deg); animation-name: sp-burst2; animation-duration: 2.1s; }
+@keyframes sp-burst { 0% { opacity: 0; transform: scale(.25) rotate(-40deg); } 35% { opacity: 1; } 100% { opacity: .55; transform: scale(1.15) rotate(12deg); } }
+@keyframes sp-burst2 { 0% { opacity: 0; transform: scale(.2) rotate(40deg); } 40% { opacity: .9; } 100% { opacity: .45; transform: scale(1.25) rotate(-10deg); } }
+.sp-core { position: relative; width: 44vmin; height: 44vmin; max-width: 220px; max-height: 220px; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle, #141A26 0 58%, rgba(20, 26, 38, 0) 72%); opacity: 0; transform: scale(.55); animation: sp-core .9s .35s cubic-bezier(.2, .9, .25, 1.2) forwards; }
+@keyframes sp-core { to { opacity: 1; transform: scale(1); } }
+.sp-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.sp-ring circle { fill: none; stroke: #3DA874; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 340; stroke-dashoffset: 340; filter: drop-shadow(0 0 6px rgba(61, 168, 116, .8)); animation: sp-ring 1s .55s ease-out forwards; }
+@keyframes sp-ring { to { stroke-dashoffset: 40; } }
+.sp-af { font-family: Inter, -apple-system, Roboto, sans-serif; font-weight: 800; font-size: min(17vmin, 86px); letter-spacing: -0.02em; color: #fff; text-shadow: 0 0 24px rgba(91, 141, 239, .7), 0 0 60px rgba(91, 141, 239, .35); animation: sp-glow 1.2s .9s ease-in-out forwards; }
+@keyframes sp-glow { 50% { text-shadow: 0 0 34px rgba(255, 255, 255, .9), 0 0 90px rgba(91, 141, 239, .6); } }
+.sp-name { position: relative; margin-top: 7vmin; font-family: Inter, -apple-system, Roboto, sans-serif; font-weight: 700; font-size: min(5.2vmin, 24px); letter-spacing: .55em; padding-left: .55em; color: #ECEEF2; opacity: 0; transform: translateY(10px); animation: sp-name .7s 1.1s ease-out forwards; }
+@keyframes sp-name { to { opacity: 1; transform: none; letter-spacing: .32em; padding-left: .32em; } }
+@media (prefers-reduced-motion: reduce) { .sp-rays, .sp-core, .sp-ring circle, .sp-af, .sp-name { animation-duration: .01s !important; animation-delay: 0s !important; } }

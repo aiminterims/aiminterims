@@ -20,6 +20,26 @@
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-rays"></div>
+  <div class="sp-rays sp-rays2"></div>
+  <div class="sp-core">
+    <svg class="sp-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" /></svg>
+    <span class="sp-af">AF</span>
+  </div>
+  <div class="sp-name">SPORT ANGELS</div>
+</div>
+<script>
+  // intro like a film studio: once per app start (not on a language reload), tap to skip
+  (() => {
+    const s = document.getElementById("splash");
+    let seen = false; try { seen = sessionStorage.getItem("sa-splash") === "1"; sessionStorage.setItem("sa-splash", "1"); } catch (e) {}
+    if (seen) { s.remove(); return; }
+    const end = () => { if (!s.isConnected || s.classList.contains("out")) return; s.classList.add("out"); setTimeout(() => s.remove(), 450); };
+    s.addEventListener("click", end);
+    setTimeout(end, matchMedia("(prefers-reduced-motion: reduce)").matches ? 700 : 2300);
+  })();
+</script>
 <main class="card">
   <header class="top-row">
     <div class="wordmark"><img src="./icons/icon-192.png" alt="" width="24" height="24" /><span class="wm-text"><span class="wm-name">Sport Angels</span><span class="wm-user" id="wm-user" translate="no" hidden></span></span></div>
